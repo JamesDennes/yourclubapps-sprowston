@@ -277,9 +277,11 @@ async function alert(body, env) {
       const j = await r.json().catch(() => ({}));
       report.push({ id, status: r.status, successful: j.successful, failed: j.failed, errored: j.errored, remaining: j.remaining, received: j.received, platform: j.platform_delivery_stats, errors: j.errors });
     }
-    for (const s of subs.slice(0, 5)) {
-      const r = await fetch(`https://api.onesignal.com/apps/${APP_ID}/subscriptions/${s}/user/identity`, { headers: { Authorization: 'Key ' + env.ONESIGNAL_KEY } });
-      report.push({ sub: s, status: r.status, identity: await r.json().catch(() => null) });
+    // OneSignal's full record for each chosen player: every subscription, with its type, token and whether it's switched on
+    for (const pid of pids.slice(0, 3)) {
+      const r = await fetch(`https://api.onesignal.com/apps/${APP_ID}/users/by/external_id/${pid}`, { headers: { Authorization: 'Key ' + env.ONESIGNAL_KEY } });
+      const u = await r.json().catch(() => null);
+      report.push({ pid, status: r.status, subscriptions: ((u && u.subscriptions) || []).map(x => ({ id: x.id, type: x.type, enabled: x.enabled, notification_types: x.notification_types, token: x.token ? String(x.token).slice(0, 60) : null, sdk: x.sdk, device_os: x.device_os, device_model: x.device_model })) });
     }
     await env.SCORES.put('alert:report', JSON.stringify({ at: new Date().toISOString(), report }), { expirationTtl: 30 * 86400 });
   })().catch(e => env.SCORES.put('alert:report', JSON.stringify({ error: String(e) }))));
