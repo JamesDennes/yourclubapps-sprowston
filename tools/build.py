@@ -78,9 +78,13 @@ def build(club_dir, sheet_path, today, out):
     shutil.copytree(os.path.join(ROOT, "app", "push"), os.path.join(files, "push"))
     for p, _, fs in os.walk(os.path.join(files, "push")):
         for f in fs:
-            fpth = os.path.join(p, f); open(fpth, "w", encoding="utf-8").write(fill(open(fpth, encoding="utf-8").read(), tokens))
+            fpth = os.path.join(p, f)
+            text = fill(open(fpth, encoding="utf-8").read(), tokens)   # read first: opening for writing empties the file
+            open(fpth, "w", encoding="utf-8").write(text)
     for d in ("icons", "splash", "screenshots"):
         if os.path.isdir(os.path.join(club_dir, d)): shutil.copytree(os.path.join(club_dir, d), os.path.join(files, d))
+    empty = [os.path.relpath(os.path.join(p, f), files) for p, _, fs in os.walk(files) for f in fs if not os.path.getsize(os.path.join(p, f))]
+    if empty: raise SystemExit("build made empty files, refusing to go on: " + ", ".join(empty))
 
     hub_conf = {"name": conf["CLUB"], "appName": conf["APP_NAME"], "cheer": conf["CHEER"], "slug": cfg["slug"], "site": cfg["site"],
                 "onesignalAppId": cfg.get("onesignalAppId", ""), "hashes": {r: vault.hub_hash(cfg["slug"], p) for r, p in pw.items()}}
