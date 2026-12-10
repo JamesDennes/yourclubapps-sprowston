@@ -2562,6 +2562,9 @@ function startSite() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && DATA) loadLiveScore(); });
 setInterval(() => { if (!document.hidden && DATA && SCORE_URL) loadLiveScore(); }, 60000);
 const PW_KEY = "{{SLUG}}-pw";
+const TRIES_KEY = "{{SLUG}}-tries", MAX_TRIES = 5, LOCK_MS = 30 * 60 * 1000;
+function loadTries() { try { return { n: 0, until: 0, ...JSON.parse(localStorage.getItem(TRIES_KEY) || "{}") }; } catch (e) { return { n: 0, until: 0 }; } }
+function saveTries(t) { try { t ? localStorage.setItem(TRIES_KEY, JSON.stringify(t)) : localStorage.removeItem(TRIES_KEY); } catch (e) {} }
 $("#switchPw").addEventListener("click", () => {
   try { localStorage.removeItem(PW_KEY); } catch (e) {}
   location.hash = ""; location.reload();
@@ -2569,17 +2572,29 @@ $("#switchPw").addEventListener("click", () => {
 $("#lockForm").addEventListener("submit", async e => {
   e.preventDefault();
   const form = $("#lockForm"), btn = $("#unlockBtn"), pw = $("#pw").value;
+  const tries = loadTries();
+  if (tries.until > Date.now()) {   // 5 wrong in a row: locked for 30 minutes
+    const mins = Math.ceil((tries.until - Date.now()) / 60000);
+    $("#pwErr").textContent = `Too many wrong passwords. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`;
+    return;
+  }
   btn.disabled = true; btn.textContent = "CHECKING…"; $("#pwErr").textContent = "";
   let data = null;
   try { data = await decryptData(pw); } catch (err) {}
   if (!data) {
-    $("#pwErr").textContent = "That password isn't right. Try again."; $("#pw").select();
+    tries.n += 1;
+    if (tries.n >= MAX_TRIES) { tries.n = 0; tries.until = Date.now() + LOCK_MS; }
+    saveTries(tries);
+    const left = MAX_TRIES - tries.n;
+    $("#pwErr").textContent = tries.until > Date.now() ? "Too many wrong passwords. Try again in 30 minutes."
+      : `That password isn't right. ${left} ${left === 1 ? "try" : "tries"} left.`;
+    $("#pw").select();
     form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
   } else {
     if (document.activeElement) document.activeElement.blur();
     form.classList.add("leaving");
     await new Promise(r => setTimeout(r, calm ? 0 : 280));
-    DATA = data; UNLOCK_PW = pw;
+    DATA = data; UNLOCK_PW = pw; saveTries(null);
     try { $("#remember").checked ? localStorage.setItem(PW_KEY, pw) : localStorage.removeItem(PW_KEY); } catch (err) {}
     startSite();
   }

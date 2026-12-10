@@ -33,9 +33,25 @@ async function sha256(text) {
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 const asUuid = h => `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+// 5 wrong passwords from one connection and it's locked out for 30 minutes (each wrong try restarts the clock)
+const MAX_TRIES = 5, LOCK_SECS = 30 * 60;
+const triesKey = env => 'tries:' + (env.IP || 'unknown');
+async function lockedOut(env) {
+  const t = env.SCORES ? await env.SCORES.get(triesKey(env), 'json').catch(() => null) : null;
+  return !!(t && t.n >= MAX_TRIES);
+}
 async function who(pw, env) {
-  const h = await sha256(`yca:${CLUB.slug}:` + String(pw || '').trim().toUpperCase());
-  return Object.keys(CLUB.hashes).find(role => CLUB.hashes[role] === h) || '';
+  pw = String(pw || '').trim();
+  if (!pw) return '';
+  const t = env.SCORES ? await env.SCORES.get(triesKey(env), 'json').catch(() => null) : null;
+  if (t && t.n >= MAX_TRIES) return '';   // locked: even the right password is refused until the 30 minutes are up
+  const h = await sha256(`yca:${CLUB.slug}:` + pw.toUpperCase());
+  const role = Object.keys(CLUB.hashes).find(r => CLUB.hashes[r] === h) || '';
+  if (env.SCORES) {
+    if (!role) await env.SCORES.put(triesKey(env), JSON.stringify({ n: (t ? t.n : 0) + 1 }), { expirationTtl: LOCK_SECS });
+    else if (t) await env.SCORES.delete(triesKey(env));
+  }
+  return role;
 }
 async function push(env, msg) {
   if (!APP_ID || !env.ONESIGNAL_KEY) return { errors: ['alerts not set up for this club'] };
@@ -173,6 +189,9 @@ async function result(req, env) {
 export async function hub(req, env) {
   {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    env = Object.assign(Object.create(env), { IP: req.headers.get('CF-Connecting-IP') || '' });
+    if (req.method !== 'GET' && await lockedOut(env))
+      return reply({ error: 'Too many wrong passwords. Try again in 30 minutes.' }, 429, { 'Retry-After': String(LOCK_SECS) });
     const path = new URL(req.url).pathname.replace(/^\/api/, '').replace(/\/+$/, '');
     if (path === '/score') return score(req, env);
     if ((path === '/result' && ['POST', 'DELETE'].includes(req.method)) || (path === '/results' && req.method === 'POST')) return result(req, env);
