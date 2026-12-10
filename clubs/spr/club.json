@@ -1,0 +1,14 @@
+{
+  "_about": "Technical settings for this club's app. Everything people see (name, colours, league, players, fixtures, passwords, tier) lives in the YourClubApps CRM sheet, on the row/rows with this club's Club ID.",
+  "id": "SPR",
+  "slug": "sprowston",
+  "worker": "yourclubapps-sprowston",
+  "site": "https://yourclubapps-sprowston.ludhamfc.workers.dev/",
+  "repo": "JamesDennes/yourclubapps-sprowston",
+  "sheetId": "1SkYk0yNterI5Rc262Q8RK8RnZl3KtUYTKsgC3yGenXg",
+  "cloudflareAccount": "df22cb1eef4f3d0633694bc55ab8a359",
+  "kvNamespace": "5071d6cb34f14d0ba352e7213dec4e90",
+  "onesignalAppId": "",
+  "crest": "crest.webp",
+  "sponsorLogo": "sponsor.webp"
+}

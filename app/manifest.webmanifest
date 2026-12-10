@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "{{APP_NAME}} Matchday",
+  "short_name": "{{APP_NAME}}",
+  "description": "The {{APP_NAME}} matchday programme: next match, squad, fixtures, results, league table and player stats. {{CHEER}}",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F3F0",
+  "theme_color": "#121212",
+  "categories": ["sports"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Next match", "url": "./#next", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Fixtures & results", "short_name": "Fixtures", "url": "./#fixtures", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "League table", "short_name": "Table", "url": "./#table", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Player stats", "short_name": "Stats", "url": "./#stats", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "screenshots/fixtures.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Fixtures and results" },
+    { "src": "screenshots/table.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "League table" },
+    { "src": "screenshots/lock.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Members-only programme" }
+  ]
+}
