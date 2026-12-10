@@ -58,12 +58,16 @@ async function who(pw, env) {
 }
 async function push(env, msg) {
   if (!APP_ID || !env.ONESIGNAL_KEY) return { errors: ['alerts not set up for this club'] };
-  const r = await fetch('https://api.onesignal.com/notifications', {
+  // new-style OneSignal keys use "Key", older REST keys "Basic": try the new one, then the old if the key is refused
+  const send = scheme => fetch('https://api.onesignal.com/notifications', {
     method: 'POST',
-    headers: { Authorization: 'Key ' + env.ONESIGNAL_KEY, 'Content-Type': 'application/json' },
+    headers: { Authorization: scheme + ' ' + env.ONESIGNAL_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ app_id: APP_ID, target_channel: 'push', ...msg }),
   });
-  return r.json().catch(() => ({}));
+  let r = await send('Key');
+  if (r.status === 401 || r.status === 403) r = await send('Basic');
+  const j = await r.json().catch(() => ({}));
+  return { ...j, status: r.status };
 }
 
 async function subs(body, env) {
@@ -242,10 +246,27 @@ async function alert(body, env) {
   const dayKey = 'alerts:' + new Date().toISOString().slice(0, 10);
   const sentToday = Number(await env.SCORES.get(dayKey)) || 0;
   if (sentToday >= ALERTS_A_DAY) return reply({ error: `that's the ${ALERTS_A_DAY} alerts for today used up` }, 429);
-  const j = await push(env, { include_aliases: { external_id: pids }, headings: { en: CLUB.appName }, contents: { en: message }, url: SITE, name: 'manager-alert' });
-  if (!j.id) return reply({ error: 'OneSignal said no', detail: j.errors }, 502);
+  // aim at the exact phones: each phone told us its OneSignal subscription when it checked in.
+  // Fall back to the player IDs the phones were linked to, for any chosen player with no phone on record.
+  const keys = [];
+  let cursor;
+  do {
+    const page = await env.SCORES.list({ prefix: 'dev:', cursor });
+    keys.push(...page.keys.map(k => k.name)); cursor = page.list_complete ? null : page.cursor;
+  } while (cursor && keys.length < 2000);
+  const devs = (await Promise.all(keys.map(k => env.SCORES.get(k, 'json').catch(() => null)))).filter(d => d && pids.includes(d.pid) && d.alerts && d.osId);
+  const subs = [...new Set(devs.map(d => d.osId))];
+  const noPhone = pids.filter(p => !devs.some(d => d.pid === p));
+  const msg = { headings: { en: CLUB.appName }, contents: { en: message }, url: SITE, name: 'manager-alert' };
+  const results = [];
+  if (subs.length) results.push(await push(env, { ...msg, include_subscription_ids: subs }));
+  if (noPhone.length) results.push(await push(env, { ...msg, include_aliases: { external_id: noPhone } }));
+  const ok = results.some(j => j.id);
+  // keep OneSignal's answer for the last alert, so a failed delivery can be looked into
+  await env.SCORES.put('alert:last', JSON.stringify({ at: new Date().toISOString(), pids, subs: subs.length, noPhone, results }), { expirationTtl: 30 * 86400 });
+  if (!ok) return reply({ error: 'OneSignal didn\'t send it (' + (results.flatMap(j => [].concat(j.errors || [])).map(e => typeof e === 'string' ? e : JSON.stringify(e)).join('; ') || 'no reason given') + ')' }, 502);
   await env.SCORES.put(dayKey, String(sentToday + 1), { expirationTtl: 2 * 86400 });
-  return reply({ sent: true, left: ALERTS_A_DAY - sentToday - 1 });
+  return reply({ sent: true, phones: subs.length, left: ALERTS_A_DAY - sentToday - 1, warnings: results.flatMap(j => [].concat(j.errors || [])) });
 }
 
 export async function hub(req, env) {

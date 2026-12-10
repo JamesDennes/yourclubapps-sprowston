@@ -1935,7 +1935,8 @@ async function renderSquadAlerts(el, heading) {
         const r = await fetch(ALERT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pw: UNLOCK_PW, pids: saPick, message: msg }) });
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.sent) {
-          note = `${reach.length ? `<p class="note">✓ Sent to ${esc(reach.map(p => p.name).join(", "))}.</p>` : ""}`
+          note = `${reach.length ? `<p class="note">✓ Sent to ${esc(reach.map(p => p.name).join(", "))} (${j.phones} phone${j.phones === 1 ? "" : "s"}).</p>` : ""}`
+            + `${j.warnings && j.warnings.length ? `<p class="note">OneSignal said: ${esc(j.warnings.map(w => typeof w === "string" ? w : JSON.stringify(w)).join("; "))}</p>` : ""}`
             + `${miss.length ? `<p class="note">✗ ${esc(miss.map(p => p.name).join(", "))} ${miss.length === 1 ? "hasn't" : "haven't"} got alerts on, so text ${miss.length === 1 ? "them" : "them"} instead.</p>` : ""}`;
           saPick = []; el.querySelector("#saMsg").value = "";
         } else note = `<p class="note">Couldn't send: ${esc(j.error || "try again in a minute")}.</p>`;
