@@ -1784,11 +1784,13 @@ function deviceId() {
 const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const platformName = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iphone"
   : /Android/.test(navigator.userAgent) ? "android" : "computer";
-let ALERTS_STATE = { on: false, osId: "", why: "" };   // kept up to date by the match alerts code once OneSignal is ready
+let ALERTS_STATE = { on: false, osId: "", why: "", known: false };   // known: OneSignal has said whether alerts are on   // kept up to date by the match alerts code once OneSignal is ready
 async function checkIn(force) {
   if (!DEVICE_URL || !UNLOCK_PW || !DATA) return;
   const me = getMe() || {};
-  const body = { device: deviceId(), pid: me.id || "", name: me.name || "", installed: isInstalled(), alerts: ALERTS_STATE.on, osId: ALERTS_STATE.osId, platform: platformName(), why: ALERTS_STATE.why || "" };
+  const body = { device: deviceId(), pid: me.id || "", name: me.name || "", installed: isInstalled(), platform: platformName(),
+    // until the alerts service has answered, say nothing about alerts, so the server keeps what this phone last told it
+    ...(ALERTS_STATE.known || !PUSH_ON ? { alerts: ALERTS_STATE.on, osId: ALERTS_STATE.osId, why: ALERTS_STATE.why || "" } : {}) };
   const sig = JSON.stringify(body) + "|" + (DATA.role || "");
   let last = {}; try { last = JSON.parse(localStorage.getItem(CHECKIN_KEY) || "{}"); } catch (e) {}
   if (!force && last.sig === sig && Date.now() - (last.at || 0) < 6 * 3600e3) return;
@@ -2950,7 +2952,7 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
   // the phone is linked to the player's ID (OneSignal "external id"), so an alert to a player reaches every phone they've turned alerts on
   const LOGIN_KEY = '{{SLUG}}-alerts-as';
   function syncAlerts() {
-    ALERTS_STATE = { on: isOn(), osId: (OS && OS.User.PushSubscription.id) || '', why: isOn() ? '' : whyNot() };
+    ALERTS_STATE = { on: isOn(), osId: (OS && OS.User.PushSubscription.id) || '', why: isOn() ? '' : whyNot(), known: true };
     const me = getMe(), want = (me && me.id) || '';
     let was = ''; try { was = localStorage.getItem(LOGIN_KEY) || ''; } catch (e) {}
     if (OS && want !== was) {
@@ -3038,7 +3040,7 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
     else open();
   });
   // YourClubApps copy: push alerts stay OFF until this club has its own OneSignal app (they would reach {{CLUB}}'s subscribers)
-  if (PUSH_ON) setTimeout(() => { if (!OS && !PUSH_FAIL) { PUSH_FAIL = 'the alerts service didn\'t load'; ALERTS_STATE.why = whyNot(); checkIn(true); } }, 15000);
+  if (PUSH_ON) setTimeout(() => { if (!OS && !PUSH_FAIL) { PUSH_FAIL = 'the alerts service didn\'t load'; ALERTS_STATE.why = whyNot(); ALERTS_STATE.known = true; checkIn(true); } }, 15000);
   if (PUSH_ON) OneSignalDeferred.push(async OneSignal => {
     try { await OneSignal.init({
       appId: '{{ONESIGNAL_APP_ID}}',
@@ -3048,7 +3050,7 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
       welcomeNotification: { title: '{{APP_NAME}}', message: "You're in! Match alerts are on. {{CHEER}} ⚽" }
     }); } catch (e) {
       PUSH_FAIL = String((e && e.message) || e || 'unknown error').slice(0, 120);
-      ALERTS_STATE.why = whyNot(); await unlocked(); checkIn(true); return;
+      ALERTS_STATE.why = whyNot(); ALERTS_STATE.known = true; await unlocked(); checkIn(true); return;
     }
     OS = OneSignal; refresh();
     // phones only re-check the alerts worker about once a day; ask for the latest each time the app opens

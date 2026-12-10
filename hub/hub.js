@@ -203,12 +203,14 @@ async function device(body, env) {
   if (!DEVICE_RE.test(id)) return reply({ error: 'bad device' }, 400);
   const pid = PID_RE.test(String(body.pid || '')) ? body.pid : '';
   const name = pid && NAME_RE.test(String(body.name || '').trim()) ? String(body.name).trim() : '';
-  const osId = DEVICE_RE.test(String(body.osId || '').toLowerCase()) ? String(body.osId).toLowerCase() : '';
+  const was = await env.SCORES.get('dev:' + id, 'json').catch(() => null);
+  // a phone that doesn't yet know its alerts state leaves alerts out: keep what it said last time
+  const told = 'alerts' in body;
+  const osId = !told ? ((was && was.osId) || '') : DEVICE_RE.test(String(body.osId || '').toLowerCase()) ? String(body.osId).toLowerCase() : '';
   const platform = ['iphone', 'android', 'computer'].includes(body.platform) ? body.platform : 'computer';
   const now = new Date().toISOString();
-  const was = await env.SCORES.get('dev:' + id, 'json').catch(() => null);
-  const why = String(body.why || '').replace(/[^\w .,'():/-]/g, '').slice(0, 120);   // why alerts can't start on this phone, if they can't
-  const rec = { pid, name, role, installed: !!body.installed, alerts: !!body.alerts, osId, platform, why, first: (was && was.first) || now, last: now };
+  const why = !told ? ((was && was.why) || '') : String(body.why || '').replace(/[^\w .,'():/-]/g, '').slice(0, 120);   // why alerts can't start on this phone, if they can't
+  const rec = { pid, name, role, installed: !!body.installed, alerts: told ? !!body.alerts : !!(was && was.alerts), osId, platform, why, first: (was && was.first) || now, last: now };
   const same = was && ['pid', 'name', 'role', 'installed', 'alerts', 'osId', 'platform', 'why'].every(k => was[k] === rec[k]);
   if (same && Date.now() - Date.parse(was.last) < DEVICE_REFRESH) return reply({ saved: false });
   await env.SCORES.put('dev:' + id, JSON.stringify(rec), { expirationTtl: DEVICE_DAYS * 86400 });
