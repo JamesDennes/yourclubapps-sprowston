@@ -1844,6 +1844,10 @@ const sinceText = iso => {
 };
 let saPick = [], saFilter = "all";
 async function renderSquadAlerts(el, heading) {
+  // fetch a fresh list whenever this screen is opened again (or the app comes back on screen), at most every 15 seconds
+  const panel = el.closest("[role=tabpanel]");
+  if (panel) panel._recheck = () => { if (Date.now() - (el._fetched || 0) > 15000) renderSquadAlerts(el, heading); };
+  el._fetched = Date.now();
   el.innerHTML = `${heading}<p class="empty serif">Checking who's got the app…</p>`;
   let devs = null, ready = false, err = "";
   try {
