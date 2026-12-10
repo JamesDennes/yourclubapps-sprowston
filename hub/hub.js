@@ -266,13 +266,30 @@ async function alert(body, env) {
   await env.SCORES.put('alert:last', JSON.stringify({ at: new Date().toISOString(), pids, subs: subs.length, noPhone, results }), { expirationTtl: 30 * 86400 });
   if (!ok) return reply({ error: 'OneSignal didn\'t send it (' + (results.flatMap(j => [].concat(j.errors || [])).map(e => typeof e === 'string' ? e : JSON.stringify(e)).join('; ') || 'no reason given') + ')' }, 502);
   await env.SCORES.put(dayKey, String(sentToday + 1), { expirationTtl: 2 * 86400 });
+  // 25 seconds on, ask OneSignal how delivery went and keep it with the alert, so a silent failure has a reason
+  const ids = results.map(j => j.id).filter(Boolean);
+  if (env.ctx) env.ctx.waitUntil((async () => {
+    await new Promise(r => setTimeout(r, 25000));
+    const report = [];
+    for (const id of ids) {
+      const get = scheme => fetch(`https://api.onesignal.com/notifications/${id}?app_id=${APP_ID}`, { headers: { Authorization: scheme + ' ' + env.ONESIGNAL_KEY } });
+      let r = await get('Key'); if (r.status === 401 || r.status === 403) r = await get('Basic');
+      const j = await r.json().catch(() => ({}));
+      report.push({ id, status: r.status, successful: j.successful, failed: j.failed, errored: j.errored, remaining: j.remaining, received: j.received, platform: j.platform_delivery_stats, errors: j.errors });
+    }
+    for (const s of subs.slice(0, 5)) {
+      const r = await fetch(`https://api.onesignal.com/apps/${APP_ID}/subscriptions/${s}/user/identity`, { headers: { Authorization: 'Key ' + env.ONESIGNAL_KEY } });
+      report.push({ sub: s, status: r.status, identity: await r.json().catch(() => null) });
+    }
+    await env.SCORES.put('alert:report', JSON.stringify({ at: new Date().toISOString(), report }), { expirationTtl: 30 * 86400 });
+  })().catch(e => env.SCORES.put('alert:report', JSON.stringify({ error: String(e) }))));
   return reply({ sent: true, phones: subs.length, left: ALERTS_A_DAY - sentToday - 1, warnings: results.flatMap(j => [].concat(j.errors || [])) });
 }
 
-export async function hub(req, env) {
+export async function hub(req, env, ctx) {
   {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    env = Object.assign(Object.create(env), { IP: req.headers.get('CF-Connecting-IP') || '' });
+    env = Object.assign(Object.create(env), { IP: req.headers.get('CF-Connecting-IP') || '', ctx });
     if (req.method !== 'GET' && await lockedOut(env))
       return reply({ error: 'Too many wrong passwords. Try again in 30 minutes.' }, 429, { 'Retry-After': String(LOCK_SECS) });
     const path = new URL(req.url).pathname.replace(/^\/api/, '').replace(/\/+$/, '');

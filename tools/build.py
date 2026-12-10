@@ -98,9 +98,9 @@ const FILES = {{
 {table}
 }};
 export default {{
-  async fetch(req, env) {{
+  async fetch(req, env, ctx) {{
     let p = decodeURIComponent(new URL(req.url).pathname);
-    if (p.startsWith("/api/")) return hub(req, env);
+    if (p.startsWith("/api/")) return hub(req, env, ctx);
     if (p.endsWith("/")) p += "index.html";
     const f = FILES[p];
     if (!f) return new Response("Not found", {{ status: 404 }});
