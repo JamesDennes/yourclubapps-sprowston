@@ -8,6 +8,9 @@
 //   POST /api/results  any club password: saved results not yet in the app (the app shows them straight away) + live scorers
 //   DELETE /api/result admin only: remove a saved result once the scheduled sync has written it into the sheet and app
 //   POST /api/test     admin only: a test alert
+//   POST /api/device   any club password: a phone checks in (who it is, app on home screen?, alerts on?)
+//   POST /api/devices  manager or admin: every phone that has checked in, for the Squad & alerts screen
+//   POST /api/alert    manager or admin: send an alert to chosen players (by player ID, so every phone they've turned alerts on gets it)
 // Passwords: only their hashes are here (sha-256 of "yca:<slug>:" + password in capitals), built from the sheet's Access tab.
 // Cloudflare settings: KV namespace bound as SCORES; secret ONESIGNAL_KEY only once the club has its own OneSignal app.
 export const CLUB = {{HUB_CONFIG}};
@@ -186,6 +189,62 @@ async function result(req, env) {
   return reply({ saved: r });
 }
 
+/* ---------- who's who: phones check in, the manager sees who has the app and alerts, and alerts go by player ID ---------- */
+const DEVICE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const PID_RE = /^[A-Z]{2,5}-\d{3}$/;
+const DEVICE_DAYS = 120;            // a phone that hasn't opened the app for 4 months drops off the list
+const DEVICE_REFRESH = 6 * 3600e3;  // re-save an unchanged phone at most every 6 hours (Cloudflare's free tier allows 1,000 saves a day)
+const ALERTS_A_DAY = 10;            // manager alerts per club per day, so a slip of the thumb can't spam the squad
+
+async function device(body, env) {
+  const role = await who(body.pw, env);
+  if (!role) return reply({ error: 'not allowed' }, 403);
+  const id = String(body.device || '').toLowerCase();
+  if (!DEVICE_RE.test(id)) return reply({ error: 'bad device' }, 400);
+  const pid = PID_RE.test(String(body.pid || '')) ? body.pid : '';
+  const name = pid && NAME_RE.test(String(body.name || '').trim()) ? String(body.name).trim() : '';
+  const osId = DEVICE_RE.test(String(body.osId || '').toLowerCase()) ? String(body.osId).toLowerCase() : '';
+  const platform = ['iphone', 'android', 'computer'].includes(body.platform) ? body.platform : 'computer';
+  const now = new Date().toISOString();
+  const was = await env.SCORES.get('dev:' + id, 'json').catch(() => null);
+  const rec = { pid, name, role, installed: !!body.installed, alerts: !!body.alerts, osId, platform, first: (was && was.first) || now, last: now };
+  const same = was && ['pid', 'name', 'role', 'installed', 'alerts', 'osId', 'platform'].every(k => was[k] === rec[k]);
+  if (same && Date.now() - Date.parse(was.last) < DEVICE_REFRESH) return reply({ saved: false });
+  await env.SCORES.put('dev:' + id, JSON.stringify(rec), { expirationTtl: DEVICE_DAYS * 86400 });
+  return reply({ saved: true });
+}
+
+async function devices(body, env) {
+  if (!['manager', 'admin'].includes(await who(body.pw, env))) return reply({ error: 'not allowed' }, 403);
+  const keys = [];
+  let cursor;
+  do {
+    const page = await env.SCORES.list({ prefix: 'dev:', cursor });
+    keys.push(...page.keys.map(k => k.name));
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor && keys.length < 2000);
+  const list = (await Promise.all(keys.map(k => env.SCORES.get(k, 'json').catch(() => null)))).filter(Boolean);
+  // never send the OneSignal ids or device ids back out: the screen only needs who, what and when
+  return reply({ devices: list.map(({ pid, name, role, installed, alerts, platform, last }) => ({ pid, name, role, installed, alerts, platform, last })),
+                 alertsReady: !!(APP_ID && env.ONESIGNAL_KEY) });
+}
+
+async function alert(body, env) {
+  if (!['manager', 'admin'].includes(await who(body.pw, env))) return reply({ error: 'not allowed' }, 403);
+  if (!APP_ID || !env.ONESIGNAL_KEY) return reply({ error: 'alerts are not set up for this club yet' }, 400);
+  const pids = [...new Set((Array.isArray(body.pids) ? body.pids : []).map(String).filter(p => PID_RE.test(p)))].slice(0, 100);
+  const message = String(body.message || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+  if (!pids.length) return reply({ error: 'no players chosen' }, 400);
+  if (!message) return reply({ error: 'the message is empty' }, 400);
+  const dayKey = 'alerts:' + new Date().toISOString().slice(0, 10);
+  const sentToday = Number(await env.SCORES.get(dayKey)) || 0;
+  if (sentToday >= ALERTS_A_DAY) return reply({ error: `that's the ${ALERTS_A_DAY} alerts for today used up` }, 429);
+  const j = await push(env, { include_aliases: { external_id: pids }, headings: { en: CLUB.appName }, contents: { en: message }, url: SITE, name: 'manager-alert' });
+  if (!j.id) return reply({ error: 'OneSignal said no', detail: j.errors }, 502);
+  await env.SCORES.put(dayKey, String(sentToday + 1), { expirationTtl: 2 * 86400 });
+  return reply({ sent: true, left: ALERTS_A_DAY - sentToday - 1 });
+}
+
 export async function hub(req, env) {
   {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -203,6 +262,12 @@ export async function hub(req, env) {
       const j = await push(env, { filters: [{ field: 'tag', key: 'admin', relation: '=', value: '1' }],
         headings: { en: `${CLUB.appName} (TEST)` }, contents: { en: 'Go-between test: score alerts are working ✓' }, url: SITE, name: 'hub-test' });
       return reply({ alert: j.id ? 'sent' : 'error', detail: j.id ? undefined : j.errors });
+    }
+    if (['/device', '/devices', '/alert'].includes(path) && req.method === 'POST') {
+      let body;
+      try { body = await req.json(); } catch { return reply({ error: 'bad request' }, 400); }
+      body = withKey(req, body);
+      return path === '/device' ? device(body, env) : path === '/devices' ? devices(body, env) : alert(body, env);
     }
     if (path === '/subs' && req.method === 'POST') {
       let body;

@@ -20,6 +20,8 @@ The app is rebuilt from the Sheet every time; nothing is edited in the app direc
 3. `cd deploy/.build && npx wrangler deploy --config wrangler.toml` deploys it.
 4. `python3 tools/reconcile.py clubs/spr sheet.json` downloads the live app, opens it and lists every difference from the Sheet (exit 1 if any).
 
+Phones check in with the hub (who they are, app on the home screen, alerts on). `tools/devices.py` turns that into the Players tab's App on phone / Alerts on / Phones / Last seen columns; managers see the same on the Squad & alerts screen and send alerts by player.
+
 Results the manager submits in the app wait in the club's hub. `tools/results.py pending|plan|done` lists them, turns them into exact Sheet edits, and clears them once the Sheet has them.
 
 Membership tier (Clubs tab) × the Tiers tab decides which features a club's app unlocks.

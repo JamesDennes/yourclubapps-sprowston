@@ -25,6 +25,17 @@ def kv_get(cfg, key):
     return json.loads(txt) if txt.strip() else None
 
 
+def kv_keys(cfg, prefix):
+    """Every key name in the club's hub storage that starts with prefix."""
+    base = f"{API}/accounts/{cfg['cloudflareAccount']}/storage/kv/namespaces/{cfg['kvNamespace']}/keys"
+    names, cursor = [], ""
+    while True:
+        j = json.loads(_curl("GET", f"{base}?prefix={prefix}&limit=1000" + (f"&cursor={cursor}" if cursor else "")))
+        names += [k["name"] for k in j.get("result", [])]
+        cursor = (j.get("result_info") or {}).get("cursor") or ""
+        if not cursor: return names
+
+
 def kv_put(cfg, key, value):
     _curl("PUT", kv_url(cfg, key), json.dumps(value))
 

@@ -531,7 +531,13 @@
   .getapp .later { display: block; margin: 4px auto 0; color: var(--muted); font-size: 14px; }
   .getapp-x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; background: none; color: var(--muted); font-size: 26px; line-height: 1; cursor: pointer; }
   .standalone #getAppLink { display: none; }
-  #whoamiName { width: 100%; margin-top: 12px; padding: 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); font: 16px Inter, sans-serif; }
+  .who-list { display: grid; gap: 6px; max-height: 42vh; overflow-y: auto; margin-top: 10px; -webkit-overflow-scrolling: touch; }
+  .sa-list { display: grid; gap: 6px; margin-top: 10px; }
+  .sa-list .pick, .who-list .pick { width: 100%; }
+  .pick small { display: block; margin-top: 3px; font-size: 12.5px; opacity: .75; }
+  .sa-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+  .sa-filter .pick { min-height: 38px; text-align: center; font-size: 13px; }
+  #whoamiFind { width: 100%; margin-top: 12px; padding: 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); font: 16px Inter, sans-serif; }
 
   /* ---------- App feel ---------- */
   button, a, .tab, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -657,14 +663,11 @@
   <section id="access" role="tabpanel" aria-labelledby="tab-access"></section>
 
   <footer>
-    <div class="staff">
-      <div><div class="caps">Manager</div><div class="who">OLIVER<br>BUTLER</div></div>
-      <div><div class="caps">The Chairman</div><div class="who">JOHN<br>BUTLER</div></div>
-      <div><div class="caps">Assistant</div><div class="who">TERRY<br>SMITH</div></div>
-    </div>
+    <div class="staff" id="staff" hidden></div>
     <div class="foot-links">
       <button class="linkbtn" type="button" id="alertsLink" hidden>Turn on match alerts</button>
       <button class="linkbtn" type="button" id="getAppLink">Add the app to your home screen</button>
+      <button class="linkbtn" type="button" id="meLink" hidden></button>
       <button class="linkbtn" type="button" id="switchPw">Use a different password</button>
     </div>
   </footer>
@@ -707,14 +710,12 @@
   <div class="getapp-head">
     <img src="icons/icon-192.png" alt="">
     <div><h3 class="display" id="whoamiTitle">Who are you?</h3>
-    <p>Optional. It lets the club know who's getting the alerts.</p></div>
+    <p>Tap your name so the manager knows who has the app and gets the alerts.</p></div>
   </div>
-  <form id="whoamiForm" autocomplete="off">
-    <label for="whoamiName" class="sr">Your name</label>
-    <input id="whoamiName" type="text" maxlength="40" placeholder="Your name" autocapitalize="words" enterkeyhint="done">
-    <button type="submit" class="btn">SAVE</button>
-    <button type="button" class="linkbtn later" id="whoamiSkip">Skip</button>
-  </form>
+  <label for="whoamiFind" class="sr">Search for your name</label>
+  <input id="whoamiFind" type="search" placeholder="Search your name" autocomplete="off" autocapitalize="words" enterkeyhint="search">
+  <div class="who-list" id="whoamiList"></div>
+  <button type="button" class="linkbtn later" id="whoamiSkip">I'm not on the list</button>
 </div>
 
 <nav class="tabs" aria-label="Sections">
@@ -1331,7 +1332,7 @@ const SITE_URL = "{{SITE_URL}}";
 const PICK_KEY = "{{SLUG}}-pick";
 let pick = { on: [], c: "", gk: "" };
 function allPlayers() {
-  const names = new Set([...Object.keys(DATA.appearances || {}), ...Object.keys(DATA.allTimeApps || {})]);
+  const names = new Set([...Object.keys(DATA.appearances || {}), ...Object.keys(DATA.allTimeApps || {}), ...(DATA.people || []).map(p => p.name)]);
   (DATA.squad || []).forEach(n => names.add(cleanName(n)));
   return [...names].sort(bySurname);
 }
@@ -1763,6 +1764,182 @@ function renderChase() {
   });
   refresh();
 }
+/* ---------- who's who: each phone says which player it is, and checks in with the club's server ---------- */
+const ME_KEY = "{{SLUG}}-me", DEVICE_KEY = "{{SLUG}}-device", CHECKIN_KEY = "{{SLUG}}-checkin";
+const DEVICE_URL = HUB_URL ? HUB_URL + "device" : "", DEVICES_URL = HUB_URL ? HUB_URL + "devices" : "", ALERT_URL = HUB_URL ? HUB_URL + "alert" : "";
+const people = () => (DATA && (DATA.people || (DATA.site && DATA.site.people))) || [];
+const NAMED_ROLES = ["players", "manager"];
+function getMe() { try { return JSON.parse(localStorage.getItem(ME_KEY) || "null"); } catch (e) { return null; } }
+function setMe(me) { try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) {} }
+function deviceId() {
+  let id = ""; try { id = localStorage.getItem(DEVICE_KEY) || ""; } catch (e) {}
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+    const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+    id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+  }
+  return id;
+}
+const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const platformName = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iphone"
+  : /Android/.test(navigator.userAgent) ? "android" : "computer";
+let ALERTS_STATE = { on: false, osId: "" };   // kept up to date by the match alerts code once OneSignal is ready
+async function checkIn(force) {
+  if (!DEVICE_URL || !UNLOCK_PW || !DATA) return;
+  const me = getMe() || {};
+  const body = { device: deviceId(), pid: me.id || "", name: me.name || "", installed: isInstalled(), alerts: ALERTS_STATE.on, osId: ALERTS_STATE.osId, platform: platformName() };
+  const sig = JSON.stringify(body) + "|" + (DATA.role || "");
+  let last = {}; try { last = JSON.parse(localStorage.getItem(CHECKIN_KEY) || "{}"); } catch (e) {}
+  if (!force && last.sig === sig && Date.now() - (last.at || 0) < 6 * 3600e3) return;
+  try {
+    const r = await fetch(DEVICE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pw: UNLOCK_PW, ...body }) });
+    if (r.ok) localStorage.setItem(CHECKIN_KEY, JSON.stringify({ sig, at: Date.now() }));
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkIn(); });
+// players and the manager tap their own name from the squad list, once (they can change it from the footer)
+function askWho(force) {
+  if (!DATA || !NAMED_ROLES.includes(DATA.role) || !people().length) return;
+  if (!force && getMe()) return;
+  const who = $("#whoami"), list = $("#whoamiList"), find = $("#whoamiFind");
+  const draw = () => {
+    const q = find.value.trim().toLowerCase();
+    const rows = people().filter(p => !q || p.name.toLowerCase().includes(q));
+    list.innerHTML = rows.map(p => `<button type="button" class="pick" data-id="${esc(p.id)}">${nameHtml(p.name)}</button>`).join("")
+      || `<p class="note">Nobody by that name. Check the spelling, or tap "I'm not on the list".</p>`;
+  };
+  find.value = ""; draw(); find.oninput = draw;
+  list.onclick = e => {
+    const b = e.target.closest("[data-id]"); if (!b) return;
+    const p = people().find(x => x.id === b.dataset.id); if (!p) return;
+    setMe({ id: p.id, name: p.name }); closeWho(); whoChanged();
+  };
+  who.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => who.classList.add("open")));
+}
+function closeWho() { const who = $("#whoami"); who.classList.remove("open"); setTimeout(() => { who.hidden = true; }, 450); }
+function whoChanged() { renderMeLink(); checkIn(true); if (window.__ycaWho) window.__ycaWho(); }
+function renderMeLink() {
+  const b = $("#meLink"), me = getMe();
+  b.hidden = !(DATA && NAMED_ROLES.includes(DATA.role) && people().length);
+  b.textContent = me && me.id ? `You're ${me.name}. Not you?` : "Tell the club who you are";
+}
+$("#meLink").addEventListener("click", () => askWho(true));
+$("#whoamiSkip").addEventListener("click", () => { setMe({ id: "", name: "" }); closeWho(); whoChanged(); });
+$("#whoamiX").addEventListener("click", closeWho);   // closing without choosing asks again next time
+function renderStaff() {
+  const el = $("#staff"), staff = (DATA && (DATA.staff || (DATA.site && DATA.site.staff))) || [];
+  const label = { Chairman: "The Chairman" };
+  el.innerHTML = staff.map(([role, name]) => `<div><div class="caps">${esc(label[role] || role)}</div><div class="who">${esc(name.toUpperCase()).replace(" ", "<br>")}</div></div>`).join("");
+  el.style.gridTemplateColumns = `repeat(${Math.max(1, staff.length)}, minmax(0, 1fr))`;
+  el.hidden = !staff.length;
+}
+
+/* ---------- Squad & alerts: who has the app and alerts on, and send chosen players an alert ---------- */
+const sinceText = iso => {
+  if (!iso) return "";
+  const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
+  return d <= 0 ? "seen today" : d === 1 ? "seen yesterday" : d < 14 ? `seen ${d} days ago` : `seen ${Math.floor(d / 7)} weeks ago`;
+};
+let saPick = [], saFilter = "all";
+async function renderSquadAlerts(el, heading) {
+  el.innerHTML = `${heading}<p class="empty serif">Checking who's got the app…</p>`;
+  let devs = null, ready = false, err = "";
+  try {
+    const r = await fetch(DEVICES_URL, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pw: UNLOCK_PW }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && Array.isArray(j.devices)) { devs = j.devices; ready = !!j.alertsReady; } else err = j.error || "try again in a minute";
+  } catch (e) { err = "no signal"; }
+  if (!devs) {
+    el.innerHTML = `${heading}<p class="empty serif">Couldn't load the list (${esc(err)}).</p><button type="button" class="btn" style="width:100%;justify-content:center">TRY AGAIN</button>`;
+    el.querySelector(".btn").addEventListener("click", () => renderSquadAlerts(el, heading));
+    return;
+  }
+  const by = {};
+  devs.forEach(d => {
+    if (!d.pid) return;
+    const b = by[d.pid] || (by[d.pid] = { app: false, alerts: false, last: "", phones: 0 });
+    b.phones++; b.app = b.app || d.installed; b.alerts = b.alerts || d.alerts; if ((d.last || "") > b.last) b.last = d.last;
+  });
+  const ppl = people(), st = p => by[p.id] || null;
+  const nApp = ppl.filter(p => st(p) && st(p).app).length, nAlerts = ppl.filter(p => st(p) && st(p).alerts).length, nIn = ppl.filter(st).length;
+  const unnamed = devs.filter(d => !d.pid), sup = unnamed.filter(d => d.role === "supporters");
+  const canSend = DATA.role === "admin" || HAS("alerts"), live = canSend && ready && PUSH_ON;
+  saPick = saPick.filter(id => ppl.some(p => p.id === id));
+  const status = p => {
+    const s = st(p);
+    if (!s) return "Not signed in yet";
+    return [s.app ? "App ✓" : "App ✗", s.alerts ? "Alerts ✓" : "Alerts ✗", sinceText(s.last)].filter(Boolean).join(" · ");
+  };
+  // players who've signed in come first, so the useful rows aren't buried under the whole register
+  const shown = () => ppl.filter(p => saFilter === "all" || (saFilter === "alerts" ? st(p) && st(p).alerts : !(st(p) && st(p).alerts)))
+    .sort((a, b) => (st(a) ? 0 : 1) - (st(b) ? 0 : 1));
+  el.innerHTML = `${heading}
+    <div class="tiles">
+      <div class="tile dark"><div class="caps">Alerts on</div><b>${nAlerts}</b></div>
+      <div class="tile"><div class="caps">App on phone</div><b>${nApp}</b></div>
+      <div class="tile"><div class="caps">Signed in</div><b>${nIn}<small style="font-size:.5em">/${ppl.length}</small></b></div>
+    </div>
+    <p class="note">${sup.length ? `Plus ${sup.length === 1 ? "1 supporter's phone" : `${sup.length} supporters' phones`}. ` : ""}${unnamed.length - sup.length > 0 ? `${unnamed.length - sup.length} player phone${unnamed.length - sup.length === 1 ? " hasn't" : "s haven't"} said who they are. ` : ""}iPhones only get alerts once the app is on the home screen.</p>
+    <div class="sa-filter">
+      <button type="button" class="pick" data-f="all">Everyone</button>
+      <button type="button" class="pick" data-f="alerts">Alerts on</button>
+      <button type="button" class="pick" data-f="none">No alerts</button>
+    </div>
+    <div class="sa-list" id="saList"></div>
+    ${canSend ? `
+    ${sectionHead("Send an alert")}
+    <p class="empty serif" style="margin-top:4px">${live ? "Tap players above to choose who gets it." : "Alerts aren't switched on for this club yet. Once they are, the button below works."}</p>
+    <div class="pick-bar"><span class="caps" id="saCount"></span><span><button type="button" class="linkbtn" id="saAll">Everyone with alerts</button> · <button type="button" class="linkbtn" id="saClear">Clear</button></span></div>
+    <div class="msg"><label class="caps" for="saMsg">Message</label><textarea id="saMsg" rows="3" maxlength="240" placeholder="e.g. Squad's up for Saturday, check the app"></textarea>
+    <button type="button" class="btn" id="saGo">SEND ALERT</button></div>
+    <div id="saOut" aria-live="polite"></div>` : ""}
+    <button type="button" class="linkbtn" id="saRefresh" style="display:block;margin:18px auto 0">Refresh the list</button>`;
+  const list = el.querySelector("#saList");
+  const draw = () => {
+    el.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === saFilter));
+    const rows = shown();
+    list.innerHTML = rows.map(p => `<button type="button" class="pick${saPick.includes(p.id) ? " on" : ""}" data-id="${esc(p.id)}" ${canSend ? "" : "disabled"}>${nameHtml(p.name)}<small>${esc(status(p))}</small></button>`).join("")
+      || emptyLine(saFilter === "alerts" ? "Nobody has alerts on yet." : "Everyone has alerts on.");
+    if (!canSend) return;
+    el.querySelector("#saCount").textContent = saPick.length ? `${saPick.length} chosen` : "Nobody chosen";
+    const go = el.querySelector("#saGo");
+    go.disabled = !live || !saPick.length;
+    go.textContent = !live ? "NOT SWITCHED ON YET" : saPick.length ? `SEND ALERT (${saPick.length})` : "SEND ALERT";
+  };
+  el.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => { saFilter = b.dataset.f; draw(); }));
+  list.addEventListener("click", e => {
+    const b = e.target.closest("[data-id]"); if (!b || !canSend) return;
+    const id = b.dataset.id; saPick = saPick.includes(id) ? saPick.filter(x => x !== id) : [...saPick, id]; draw();
+  });
+  el.querySelector("#saRefresh").addEventListener("click", () => renderSquadAlerts(el, heading));
+  if (canSend) {
+    el.querySelector("#saAll").addEventListener("click", () => { saPick = ppl.filter(p => st(p) && st(p).alerts).map(p => p.id); draw(); });
+    el.querySelector("#saClear").addEventListener("click", () => { saPick = []; draw(); });
+    el.querySelector("#saGo").addEventListener("click", async () => {
+      const msg = el.querySelector("#saMsg").value.trim(), out = el.querySelector("#saOut"), go = el.querySelector("#saGo");
+      if (!msg) { out.innerHTML = `<p class="note">Write a message first.</p>`; return el.querySelector("#saMsg").focus(); }
+      go.disabled = true; go.textContent = "SENDING…"; out.innerHTML = "";
+      const chosen = ppl.filter(p => saPick.includes(p.id));
+      const reach = chosen.filter(p => st(p) && st(p).alerts), miss = chosen.filter(p => !(st(p) && st(p).alerts));
+      let note = "";
+      try {
+        const r = await fetch(ALERT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pw: UNLOCK_PW, pids: saPick, message: msg }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.sent) {
+          note = `${reach.length ? `<p class="note">✓ Sent to ${esc(reach.map(p => p.name).join(", "))}.</p>` : ""}`
+            + `${miss.length ? `<p class="note">✗ ${esc(miss.map(p => p.name).join(", "))} ${miss.length === 1 ? "hasn't" : "haven't"} got alerts on, so text ${miss.length === 1 ? "them" : "them"} instead.</p>` : ""}`;
+          saPick = []; el.querySelector("#saMsg").value = "";
+        } else note = `<p class="note">Couldn't send: ${esc(j.error || "try again in a minute")}.</p>`;
+      } catch (e) { note = `<p class="note">No signal, so it didn't send. Try again when you're back online.</p>`; }
+      out.innerHTML = note; draw();
+    });
+  }
+  draw();
+  if (el.classList.contains("active")) play(el);
+}
+
 function renderManager() {
   try { const s = JSON.parse(localStorage.getItem(PICK_KEY) || "null"); if (s && Array.isArray(s.on)) pick = s; } catch (e) {}
   if (!pick.on.length && (DATA.squad || []).length) {
@@ -1805,7 +1982,8 @@ function renderManager() {
   $("#pickGK").addEventListener("change", e => { pick.gk = e.target.value; refreshPick(); });
   $("#copySquad").addEventListener("click", e => copyText($("#squadMsg").value, e.currentTarget));
   $("#manager").querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => copyText($("#" + b.dataset.copy).value, b)));
-  renderChase();
+  const sa = document.createElement("div"); $("#manager").appendChild(sa);
+  renderSquadAlerts(sa, sectionHead("Squad &amp; alerts") + `<p class="empty serif" style="margin-top:4px">Who's got the app and match alerts on their phone.</p>`);
   $("#manager").querySelectorAll("[data-gfx]").forEach(b => b.addEventListener("click", () => openGraphic(b.dataset.gfx, b)));
   refreshPick();
 }
@@ -2144,62 +2322,8 @@ async function gcCount(path, start, end) {
   return parseInt(String(j.count || "0").replace(/[^0-9]/g, ""), 10) || 0;
 }
 let GC_READY = Promise.resolve();
-async function renderAlerts(fresh) {
-  const el = $("#signups");
-  el.innerHTML = `<h2 class="panel-title display">Alerts</h2><p class="panel-sub serif">Loading the numbers…</p>`;
-  if (fresh) for (const k in gcApiCache) delete gcApiCache[k];
-  await GC_READY;
-  const today = new Date(), week = new Date(); week.setDate(today.getDate() - 6);
-  const T = isoDay(today), W = isoDay(week);
-  try {
-    const appGroups = ["players", "supporters", "manager", "admin"];
-    const [alertsOn, alertsOff, alertsOn7, appOpens, appOpens7, installs, groupOn, groupOff] = await Promise.all([
-      gcCount("alerts-on"), gcCount("alerts-off"), gcCount("alerts-on", W), gcCount("opened-app"), gcCount("opened-app", W), gcCount("installed-app"),
-      Promise.all(appGroups.map(g => gcCount(`alerts-on-${g}`))), Promise.all(appGroups.map(g => gcCount(`alerts-off-${g}`)))]);
-    const groupNet = appGroups.map((g, i) => Math.max(0, groupOn[i] - groupOff[i]));
-    const noGroup = Math.max(0, (alertsOn - alertsOff) - groupNet.reduce((s, n) => s + n, 0));
-    let alertNames = null;   // needs the live GoatCounter connection to list them
-    if (GC_LIVE) {
-      try {
-        const j = await gcApi("stats/hits", { start: gcTime("2026-11-16"), end: gcTime(T, true), limit: 100, filter: "alerts-name" });
-        const on = {}, off = {};
-        (j.hits || []).forEach(x => {
-          const pth = String(x.path || "").replace(/^\//, ""), n = gcNum(x.count ?? x.count_unique);
-          if (pth.startsWith("alerts-nameoff-")) off[pth.slice(15)] = (off[pth.slice(15)] || 0) + n;
-          else if (pth.startsWith("alerts-name-")) on[pth.slice(12)] = (on[pth.slice(12)] || 0) + n;
-        });
-        alertNames = Object.keys(on).filter(k => on[k] - (off[k] || 0) > 0).sort((a, b) => a.localeCompare(b));
-      } catch (e) { alertNames = null; }
-    }
-    const groupName = g => g === "admin" ? "You" : g[0].toUpperCase() + g.slice(1);
-    el.innerHTML = `
-      <h2 class="panel-title display">Alerts</h2>
-      <p class="panel-sub serif">Who's getting match alerts on their phone · counted since 16 November</p>
-      <div class="tiles">
-        <div class="tile dark"><div class="caps">Alerts on</div><b>${Math.max(0, alertsOn - alertsOff)}</b></div>
-        <div class="tile"><div class="caps">New this week</div><b>${alertsOn7}</b></div>
-        <div class="tile"><div class="caps">Opens this week</div><b>${appOpens7}</b></div>
-      </div>
-      ${sectionHead("By group")}
-      ${appGroups.map((g, i) => `<div class="fine-row"><span class="name">${groupName(g)}</span><span></span><span class="amt">${groupNet[i]}</span></div>`).join("")}
-      ${noGroup ? `<div class="fine-row"><span class="name">Group not recorded<small>counted before groups were added</small></span><span></span><span class="amt">${noGroup}</span></div>` : ""}
-      ${sectionHead("Players' names")}
-      ${alertNames === null ? emptyLine("Needs the live GoatCounter connection, which didn't work this time.")
-        : alertNames.length ? alertNames.map(n => `<div class="fine-row"><span class="name">${esc(n)}</span><span></span><span class="amt"></span></div>`).join("")
-        : emptyLine("No players have given their name yet.")}
-      ${sectionHead("The app")}
-      <div class="fine-row"><span class="name">Opened from the home screen<small>${appOpens7} in the last 7 days</small></span><span></span><span class="amt">${appOpens}</span></div>
-      <div class="fine-row"><span class="name">Installed on Android<small>iPhones don't report installs</small></span><span></span><span class="amt">${installs}</span></div>
-      <p class="note">Phones that turned alerts on before 16 November are counted the next time they open the app. For the exact list of phones, see <a href="https://dashboard.onesignal.com" target="_blank" rel="noopener">OneSignal</a> → Audience, or ask Claude.</p>
-      <button type="button" class="btn" id="alRefresh" style="width:100%;justify-content:center;margin-top:22px">REFRESH</button>`;
-    $("#alRefresh").addEventListener("click", () => renderAlerts(true));
-    if (el.classList.contains("active")) play(el);
-  } catch (e) {
-    el.innerHTML = `<h2 class="panel-title display">Alerts</h2>
-      <p class="panel-sub serif">Couldn't read the numbers from GoatCounter.</p>
-      <button type="button" class="btn" id="alRefresh" style="width:100%;justify-content:center;margin-top:16px">TRY AGAIN</button>`;
-    $("#alRefresh").addEventListener("click", () => renderAlerts(true));
-  }
+async function renderAlerts() {
+  return renderSquadAlerts($("#signups"), `<h2 class="panel-title display">Squad &amp; alerts</h2><p class="panel-sub serif">Who's got the app and match alerts on their phone</p>`);
 }
 async function renderVisitors() {
   const el = $("#visitors");
@@ -2548,7 +2672,8 @@ function startSite() {
   document.body.classList.remove("locked");
   document.body.dataset.role = DATA.role || "";
   buildNav();
-  if (DATA.role === "admin") { ADMIN = DATA; window.__ycaAdmin = true; if (DATA.goatcounter) renderVisitors(); renderCheck(); renderHistory(); renderAlerts(); renderScore(); renderAccess(); show(location.hash.slice(1)); return; }
+  renderStaff(); renderMeLink();
+  if (DATA.role === "admin") { ADMIN = DATA; window.__ycaAdmin = true; if (DATA.goatcounter) renderVisitors(); renderCheck(); renderHistory(); renderAlerts(); renderScore(); renderAccess(); show(location.hash.slice(1)); checkIn(); return; }
   BASE = JSON.parse(JSON.stringify(DATA)); PENDING_KEY = "";
   renderNext(); renderFixtures(); renderTable(); renderStatsShell();
   if (DATA.fines) renderFines();
@@ -2557,6 +2682,8 @@ function startSite() {
   show(location.hash.slice(1));
   refreshLiveTab();
   loadLiveScore();
+  checkIn();
+  setTimeout(() => askWho(), 1800);
 }
 // keep the live score fresh: when the app comes back on screen, and every minute while it's open
 document.addEventListener("visibilitychange", () => { if (!document.hidden && DATA) loadLiveScore(); });
@@ -2815,28 +2942,18 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
   // count each phone once while its alerts are on, for the admin Visits tab (James's phone included)
   const COUNTED_KEY = '{{SLUG}}-alerts-counted';
   const countAlways = (path, title) => { const was = window.__ycaAdmin; window.__ycaAdmin = false; track(path, title, true); window.__ycaAdmin = was; };
-  // players can optionally say who they are (free text, saved as a OneSignal tag); asked once
-  const NAME_KEY = '{{SLUG}}-alert-name', who = $('#whoami');
-  const askedName = () => { try { return localStorage.getItem(NAME_KEY) !== null; } catch (e) { return true; } };
-  const closeWho = () => { who.classList.remove('open'); setTimeout(() => { who.hidden = true; }, 450); };
-  function askName() {
-    if (!OS || !isOn() || !DATA || DATA.role !== 'players' || askedName() || !card.hidden || !who.hidden) return;
-    who.hidden = false;
-    requestAnimationFrame(() => requestAnimationFrame(() => who.classList.add('open')));
+  // the phone is linked to the player's ID (OneSignal "external id"), so an alert to a player reaches every phone they've turned alerts on
+  const LOGIN_KEY = '{{SLUG}}-alerts-as';
+  function syncAlerts() {
+    ALERTS_STATE = { on: isOn(), osId: (OS && OS.User.PushSubscription.id) || '' };
+    const me = getMe(), want = (me && me.id) || '';
+    let was = ''; try { was = localStorage.getItem(LOGIN_KEY) || ''; } catch (e) {}
+    if (OS && want !== was) {
+      (want ? OS.login(want) : OS.logout()).then(() => { try { localStorage.setItem(LOGIN_KEY, want); } catch (e) {} }).catch(() => {});
+    }
+    checkIn();
   }
-  $('#whoamiForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const name = $('#whoamiName').value.replace(/\s+/g, ' ').trim().slice(0, 40);
-    if (!name) return $('#whoamiName').focus();
-    try { OS.User.addTags({ name }); } catch (err) {}
-    countAlways(`alerts-name-${name}`, `Alerts on: ${name}`);
-    try { localStorage.setItem(NAME_KEY, name); } catch (err) {}
-    if (document.activeElement) document.activeElement.blur();
-    closeWho();
-  });
-  const skipName = () => { try { localStorage.setItem(NAME_KEY, ''); } catch (e) {} closeWho(); };
-  $('#whoamiSkip').addEventListener('click', skipName);
-  $('#whoamiX').addEventListener('click', skipName);
+  window.__ycaWho = syncAlerts;
 
   function noteAlerts() {
     if (!DATA) return;
@@ -2847,8 +2964,6 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
       try { localStorage.setItem(COUNTED_KEY, g); } catch (e) {}
     } else if (!isOn() && counted) {
       countAlways('alerts-off', 'Turned match alerts off'); countAlways(`alerts-off-${counted}`, `Turned match alerts off (${counted})`);
-      let nm = ''; try { nm = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
-      if (nm) countAlways(`alerts-nameoff-${nm}`, `Alerts off: ${nm}`);
       try { localStorage.removeItem(COUNTED_KEY); } catch (e) {}
     }
   }
@@ -2885,13 +3000,13 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
     try { if (asked) await asked; } catch (e) {}
     try { await Promise.race([OS.User.PushSubscription.optIn(), wait(8000)]); } catch (e) {}
     if (!isOn()) await wait(1500);   // the subscription can take a moment to register
-    if (isOn()) { tagMe(OS); close(false); setTimeout(askName, 900); } else render(true);
+    if (isOn()) { tagMe(OS); close(false); syncAlerts(); setTimeout(() => askWho(), 900); } else render(true);
     refresh();
   }
   $('#alertsX').addEventListener('click', () => close(true));
   link.addEventListener('click', () => {
     if (!OS) return;
-    if (isOn()) { OS.User.PushSubscription.optOut(); refresh(); setTimeout(noteAlerts, 500); }
+    if (isOn()) { OS.User.PushSubscription.optOut(); refresh(); setTimeout(() => { noteAlerts(); syncAlerts(); }, 500); }
     else open();
   });
   // YourClubApps copy: push alerts stay OFF until this club has its own OneSignal app (they would reach {{CLUB}}'s subscribers)
@@ -2910,12 +3025,11 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
       refresh();
       // tag on every opt-in signal: on some phones the first subscription arrives with previous.optedIn already true
       if (e.current.optedIn) tagMe(OneSignal);
-      noteAlerts();
+      noteAlerts(); syncAlerts();
     });
     await unlocked();
     if (isOn()) tagMe(OneSignal);   // keep the group up to date (e.g. after switching password)
-    noteAlerts();
-    setTimeout(askName, 2000);
+    noteAlerts(); syncAlerts();
     let snoozed = false;
     try { snoozed = Date.now() - Number(localStorage.getItem(LATER_KEY) || 0) < 14 * 864e5; } catch (e) {}
     // offer alerts once the app is on the home screen

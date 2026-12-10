@@ -52,6 +52,7 @@ def settings(sheet, cfg, today):
         "C_ACCENT_TEXT": col(c, "Accent-as-text colour", "Orange-as-text colour") or "#B4500B",
         "tier": tier, "features": feats, "sponsor": sponsor,
         "finesMaster": {"name": master, "first": master.split()[0]} if master else None,
+        "staff": [[role, col(c, role)] for role in ("Manager", "Chairman", "Assistant") if col(c, role)],
     }
 
 
@@ -171,7 +172,11 @@ def master(sheet, cfg, today, conf):
 
     data = {"nextMatch": next_match, "squad": squad, "fixtures": fixtures, "results": results, "leagueTable": table,
             "goals": tally("Goals"), "assists": tally("Assists"), "appearances": appearances, "allTimeApps": all_time,
-            "records": records, "fines": fines, "grounds": grounds, "features": conf["features"], "tier": conf["tier"]}
+            "records": records, "fines": fines, "grounds": grounds, "features": conf["features"], "tier": conf["tier"],
+            # who's who: the squad list players pick their own name from (so alerts reach the right phone)
+            "people": sorted(({"id": col(p, "Player ID"), "name": col(p, "Name in app")} for p in active if col(p, "Player ID")),
+                             key=lambda x: (x["name"].split()[-1].lower(), x["name"].lower())),
+            "staff": conf.get("staff", [])}
     if announcement: data["announcement"] = announcement
     return data
 
