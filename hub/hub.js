@@ -207,8 +207,9 @@ async function device(body, env) {
   const platform = ['iphone', 'android', 'computer'].includes(body.platform) ? body.platform : 'computer';
   const now = new Date().toISOString();
   const was = await env.SCORES.get('dev:' + id, 'json').catch(() => null);
-  const rec = { pid, name, role, installed: !!body.installed, alerts: !!body.alerts, osId, platform, first: (was && was.first) || now, last: now };
-  const same = was && ['pid', 'name', 'role', 'installed', 'alerts', 'osId', 'platform'].every(k => was[k] === rec[k]);
+  const why = String(body.why || '').replace(/[^\w .,'():/-]/g, '').slice(0, 120);   // why alerts can't start on this phone, if they can't
+  const rec = { pid, name, role, installed: !!body.installed, alerts: !!body.alerts, osId, platform, why, first: (was && was.first) || now, last: now };
+  const same = was && ['pid', 'name', 'role', 'installed', 'alerts', 'osId', 'platform', 'why'].every(k => was[k] === rec[k]);
   if (same && Date.now() - Date.parse(was.last) < DEVICE_REFRESH) return reply({ saved: false });
   await env.SCORES.put('dev:' + id, JSON.stringify(rec), { expirationTtl: DEVICE_DAYS * 86400 });
   return reply({ saved: true });
@@ -225,7 +226,7 @@ async function devices(body, env) {
   } while (cursor && keys.length < 2000);
   const list = (await Promise.all(keys.map(k => env.SCORES.get(k, 'json').catch(() => null)))).filter(Boolean);
   // never send the OneSignal ids or device ids back out: the screen only needs who, what and when
-  return reply({ devices: list.map(({ pid, name, role, installed, alerts, platform, last }) => ({ pid, name, role, installed, alerts, platform, last })),
+  return reply({ devices: list.map(({ pid, name, role, installed, alerts, platform, why, last }) => ({ pid, name, role, installed, alerts, platform, why, last })),
                  alertsReady: !!(APP_ID && env.ONESIGNAL_KEY) });
 }
 
