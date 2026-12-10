@@ -112,13 +112,15 @@ export default {{
   }}
 }};
 """)
+    host = tokens["SITE_HOST"]   # the club's own address (e.g. sprowston.yourclubapps.co.uk); workers.dev stays on as a fallback
+    routes = "" if host.endswith(".workers.dev") else f'routes = [{{ pattern = "{host}", custom_domain = true }}]\n'
     open(os.path.join(out, "wrangler.toml"), "w").write(f"""name = "{cfg['worker']}"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
 kv_namespaces = [{{ binding = "SCORES", id = "{cfg['kvNamespace']}" }}]
-[[rules]]
+{routes}[[rules]]
 type = "Data"
 globs = ["**/files/**/*.png", "**/files/**/*.svg", "**/files/**/*.webp", "**/files/**/*.html", "**/files/**/*.webmanifest", "**/files/**/*.js", "**/files/*.html", "**/files/*.js", "**/files/*.webmanifest"]
 fallthrough = false

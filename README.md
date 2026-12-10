@@ -2,13 +2,13 @@
 
 One app, many clubs. Every club gets the same page; its name, colours, crest, league, data and membership tier come from the YourClubApps CRM Google Sheet. Sprowston (club `SPR`) is the first.
 
-Live: https://yourclubapps-sprowston.ludhamfc.workers.dev (Cloudflare Worker `yourclubapps-sprowston`, every file packed into it).
+Live: https://sprowston.yourclubapps.co.uk (also https://yourclubapps-sprowston.ludhamfc.workers.dev; Cloudflare Worker `yourclubapps-sprowston`, every file packed into it).
 
 ## Layout
 
 - `app/`: the page template (`index.html`, `sw.js`, manifest, push worker) with `{{TOKENS}}` for club details.
 - `hub/hub.js`: results/live-score API, served by each club's Worker under `/api/`.
-- `clubs/<id>/`: one folder per club. `club.json` holds Cloudflare/Sheet ids, plus the crest, icons, splash screens and install screenshots.
+- `clubs/<id>/`: one folder per club. `club.json` holds the club's address (`site`: a yourclubapps.co.uk subdomain, attached to its Worker on deploy), Cloudflare/Sheet ids, plus the crest, icons, splash screens and install screenshots.
 - `tools/`: the build and sync scripts.
 
 ## The Sheet is the source of truth
