@@ -43,9 +43,12 @@ def plan(cfg, raw, pending):
     mh, ph = headers(raw, "Matches"), headers(raw, "Player_Match")
     mrows, prows = raw["Matches"][1:], raw["Player_Match"][1:]
     cell = lambda r, i: str(r[i]).strip() if i < len(r) and r[i] is not None else ""
-    next_p = RAW_RANGE_ROW1 + len(prows)
+    # append after the last row that has a Club ID (the tab is padded with checkbox rows, so its length is no guide)
+    used = [i for i, r in enumerate(prows) if cell(r, hcol(ph, "Club ID"))]
+    next_p = RAW_RANGE_ROW1 + (used[-1] + 1 if used else 0)
     append = []
-    next_m = RAW_RANGE_ROW1 + len(mrows)
+    used_m = [i for i, r in enumerate(mrows) if cell(r, hcol(mh, "Club ID"))]
+    next_m = RAW_RANGE_ROW1 + (used_m[-1] + 1 if used_m else 0)
     for res in sorted(pending, key=lambda r: r["date"]):
         d = res["date"]
         us, them = res["score"].split("-")

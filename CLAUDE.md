@@ -15,3 +15,22 @@ The Google Sheet "YourClubApps CRM" is the source of truth. Before **every** bui
 
 - Readable app data and Sheet exports stay out of the repo.
 - Players' personal details never go to outside services.
+
+## App → CRM (the scheduled sync)
+
+What people enter in the app waits in the club hub (Cloudflare KV) until the sync writes it into the CRM. After that
+the CRM row is the record: nobody edits it by hand, and the app is rebuilt from it (so anything tampered with in the
+app is put back by the next build).
+
+1. Export the CRM (above).
+2. `python3 tools/results.py pending clubs/<club>` and `python3 tools/planning.py pending clubs/<club>` → save each
+   to the scratchpad. Nothing waiting: stop.
+3. `python3 tools/results.py plan ...` and `python3 tools/planning.py plan clubs/<club> <sheet.json> <pending.json>`,
+   then write every `updates` / `append` range with the Sheets connector. Cells given as null are left alone (the
+   auto columns keep their formulas). Read out any `notes`.
+4. Export the CRM again, build, deploy, reconcile.
+5. Only then `python3 tools/results.py done ...` and `python3 tools/planning.py done clubs/<club> <sheet.json>`:
+   they remove from the hub only what the CRM now holds, value for value.
+
+Planning lives in the Availability tab (one row per game per player: Available?, Note, Role Start / Sub, Picked =
+the manager confirmed, Tag C / GK) and the Players tab (Position, Second position; new players get the next club ID).

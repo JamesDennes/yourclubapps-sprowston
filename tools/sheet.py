@@ -11,7 +11,7 @@ from datetime import date, datetime
 # The ranges the sync reads (open-ended, so new rows are always included).
 RANGES = {
     "Clubs": "Clubs!A1:AZ", "Tiers": "Tiers!A1:Z", "Players": "Players!A1:Z", "Matches": "Matches!A1:Z",
-    "Player_Match": "Player_Match!A1:L", "League_Table": "League_Table!A1:K", "Availability": "Availability!A1:H",
+    "Player_Match": "Player_Match!A1:L", "League_Table": "League_Table!A1:K", "Availability": "Availability!A1:J",
     "Fines": "Fines!A1:J", "Fine_Rules": "Fine_Rules!A1:C", "Grounds": "Grounds!A1:K", "Records": "Records!A1:E",
     "Announcements": "Announcements!A1:H", "Sponsors": "Sponsors!A1:H", "Access": "Access!A1:D",
 }

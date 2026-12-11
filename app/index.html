@@ -558,13 +558,93 @@
     background: var(--ink); color: var(--paper); font: 600 13px Inter, sans-serif; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
   .ptr-msg.show { opacity: 1; }
   /* ---------- dark mode (follows the phone's setting) ---------- */
+
+  /* Manager: home, planner, one game, players */
+  .linkish { appearance: none; border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+  .mg-date { margin: 4px 0 0; font-size: 20px; color: var(--navy); }
+  .mg-next { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+  .mg-next .display { font-size: 52px; line-height: 1.05; text-transform: uppercase; }
+  .mg-next .caps { color: var(--navy); }
+  .mg-note { margin: 8px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .mg-note:empty { display: none; }
+  .mg-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .mg-actions .btn, .btn.wide { width: 100%; justify-content: space-between; margin: 0; }
+  .btn.wide { margin-top: 12px; }
+  .btn.hot { background: var(--accent); color: var(--on-accent); }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .gboxes { display: grid; gap: 6px; margin-top: 8px; }
+  .gbox { appearance: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; padding: 8px 4px; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; text-align: center; }
+  .gbox .display { font-size: 24px; line-height: 1.1; }
+  .gbox .caps { font-size: 9px; color: inherit; line-height: 1.3; overflow-wrap: anywhere; }
+  .gbox.done { background: var(--ink); color: var(--paper); }
+  .gbox.todo { border-style: dashed; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 12px; border: 2px solid var(--ink); }
+  .seg button { appearance: none; min-height: 42px; padding: 0 2px; border: 0; background: transparent; color: var(--ink); font-size: 13px; letter-spacing: .05em; cursor: pointer; }
+  .seg button + button { border-left: 2px solid var(--ink); }
+  .seg button.on { background: var(--ink); color: var(--paper); }
+  .pl-grid { display: grid; gap: 4px; align-items: center; margin-top: 12px; }
+  .pl-head { appearance: none; display: flex; flex-direction: column; align-items: center; padding: 2px 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .pl-head .display { font-size: 16px; line-height: 1.1; }
+  .pl-head .caps { font-size: 8px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+  .pl-head .whole { color: var(--navy); font-weight: 700; }
+  .pl-name { font-size: 13px; line-height: 1.2; padding-right: 4px; overflow-wrap: anywhere; }
+  .pl-name .tally { display: block; font-size: 10px; color: var(--muted); }
+  .pl-name .also { font-size: 8px; color: var(--navy); }
+  .cell { appearance: none; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--ink); background: transparent; color: var(--ink); font: 400 14px Anton, Impact, sans-serif; letter-spacing: .06em; cursor: pointer; }
+  .cell.c-S { background: var(--ink); color: var(--paper); }
+  .cell.c-B { background: var(--accent); color: var(--on-accent); }
+  .cell.c-none { border-style: dashed; color: #8A8178; }
+  .cell.c-M { border-style: dashed; color: var(--navy); }
+  .cell.c-X { background: var(--paper-2); color: #8A8178; border-color: var(--rule); cursor: default; }
+  .pl-label { font-size: 9px; }
+  .pl-total { font-size: 9px; font-weight: 700; letter-spacing: .06em; text-align: center; line-height: 1.3; padding: 4px 2px; }
+  .pl-total.warn { background: #B42318; color: #FFFFFF; }
+  .pl-key { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+  .pl-key b { color: var(--ink); }
+  .pl-key b.accent { color: var(--navy); }
+  .gm-count { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+  .gm-count > div { padding: 6px; text-align: center; }
+  .gm-count > div + div { border-left: 1px solid var(--ink); }
+  .gm-count .display { font-size: 24px; }
+  .gm-count .caps { font-size: 10px; }
+  .gm-group { font-size: 10px; margin: 10px 0 4px; }
+  .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .chip { display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 3px 8px; border: 2px solid var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+  .chip .ctag { margin-left: auto; font-size: 12px; color: var(--navy); }
+  .chip .ctag + .ctag { margin-left: 4px; }
+  .chip.empty-chip { justify-content: center; border: 2px dashed var(--rule); color: #8A8178; font-size: 12px; }
+  .gm-alert { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; }
+  .gm-alert input { width: 22px; height: 22px; accent-color: var(--ink); }
+  .pl-list { margin-top: 12px; border-top: 1px solid var(--ink); }
+  .pl-row { border-bottom: 1px solid var(--rule); }
+  .pl-line { appearance: none; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 0; border: 0; background: none; color: var(--ink); font: 15px Inter, sans-serif; text-align: left; cursor: pointer; }
+  .pl-line .nm { flex: 1; }
+  .pl-line .new { font-size: 9px; color: var(--navy); }
+  .pl-line .pos1 { font-size: 13px; letter-spacing: .06em; background: var(--ink); color: var(--paper); padding: 3px 7px; }
+  .pl-line .pos2 { font-size: 10px; border: 1px solid var(--ink); padding: 2px 5px; color: var(--ink); }
+  .pl-line .unset { font-size: 10px; color: #B42318; }
+  .pl-edit { padding: 4px 0 14px; }
+  .pl-edit > .caps { margin-top: 10px; font-size: 11px; }
+  .pl-edit .seg { margin-top: 6px; }
+  .ap-field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 11px; }
+  .ap-field input { font: 500 16px Inter, sans-serif; padding: 11px 12px; border: 2px solid var(--ink); border-radius: 0; background: #FFFFFF; color: #121212; letter-spacing: 0; text-transform: none; }
+  div.ap-field + .seg { margin-top: 6px; }
+  .cp-row { padding: 10px 0 12px; border-bottom: 1px solid var(--rule); }
+  .cp-game .display { font-size: 18px; letter-spacing: .04em; }
+  .cp-game .caps { color: var(--navy); }
+  .cp-seg { margin-top: 8px; }
+  .cp-seg button.on.c-Y { background: var(--ink); color: var(--paper); }
+  .cp-seg button.on.c-M { background: var(--accent); color: var(--on-accent); }
+  .cp-seg button.on.c-N { background: var(--paper-2); color: var(--ink); text-decoration: line-through; }
+  .cp-note { width: 100%; margin-top: 8px; font: 15px Inter, sans-serif; padding: 9px 10px; border: 2px solid var(--ink); border-radius: 0; background: #FFFFFF; color: #121212; }
+
   @media (prefers-color-scheme: dark) {
     :root { --paper: #0D0D0D; --paper-2: #181716; --ink: #F5F2EE; --navy: {{C_ACCENT_LIGHT}}; --muted: #A39B92; --rule: #2E2C29; }
     html { color-scheme: dark; }
     nav.tabs { background: #000000; box-shadow: 0 -4px 18px rgba(0,0,0,.5); }
     .tab { color: #8A837C; } .tab[aria-selected="true"] { color: var(--accent); } .tab-ink::before { background: var(--accent); }
     .mast-spon img, .loader .spon img { background: #F5F2EE; padding: 4px 8px; border-radius: 4px; box-sizing: content-box; }
-    .lock input[type=password], .msg textarea, .field input, .field textarea { background: #181716; color: #F5F2EE; }
+    .lock input[type=password], .msg textarea, .field input, .field textarea, .ap-field input, .cp-note { background: #181716; color: #F5F2EE; }
     .lt-row.us { color: var(--on-accent); border-bottom-color: var(--accent); } .lt-row.us > span { color: var(--on-accent) !important; } .lt-row.us::before { background: var(--accent); }
     .loader { background: #0D0D0D; } .loader .track { stroke: #2E2C29; }
     .getapp { box-shadow: 0 10px 30px rgba(0,0,0,.55); }
@@ -1100,6 +1180,7 @@ function renderFixtures() {
   $("#fixtures").innerHTML = `
     <h2 class="panel-title display">Fixtures &amp; Results</h2>
     <p class="panel-sub serif">All competitions, season {{SEASON}}</p>
+    <div id="canPlay"></div>
     ${sectionHead("Coming up")}
     ${(HAS("groundInfo") && GROUND_ROLES.includes(DATA.role)) && up.some(f => f.homeAway && groundInfo(isAway(f.homeAway) ? f.opponent : CLUB)) ? `<p class="empty serif fx-key">Each game shows whether the ground has toilets and drinks.</p>` : ""}
     ${up.length ? `<ul class="fx">${up.map(f => fxRow(f, false)).join("")}</ul>` : emptyLine("No fixtures listed yet.")}
@@ -1107,6 +1188,7 @@ function renderFixtures() {
     ${sectionHead("Results")}
     ${res.length ? `<p class="empty serif" style="margin:2px 0 4px">Tap a result for the match report.</p>` : ""}
     ${res.length ? `<ul class="fx">${res.map(f => fxRow(f, true)).join("")}</ul>` : emptyLine("No results yet.")}`;
+  renderCanPlay();
 }
 
 /* ---------- Match page (a past result) ---------- */
@@ -1345,7 +1427,7 @@ function renderFines() {
     ${M.name ? `<div class="fines-master"><span class="caps">Fines master</span>Club vice-captain <b>${esc(M.name)}</b> is the fines master. All fines can be appealed directly to ${esc(M.first || M.name)}, who will decide whether the appeal is valid.</div>` : ""}`;
 }
 
-/* ---------- 6. Manager: squad picker + messages ---------- */
+/* ---------- 6. Manager: squad message helpers ---------- */
 const SITE_URL = "{{SITE_URL}}";
 const PICK_KEY = "{{SLUG}}-pick";
 let pick = { on: [], c: "", gk: "" };
@@ -1839,7 +1921,7 @@ function askWho(force) {
   requestAnimationFrame(() => requestAnimationFrame(() => who.classList.add("open")));
 }
 function closeWho() { const who = $("#whoami"); who.classList.remove("open"); setTimeout(() => { who.hidden = true; }, 450); }
-function whoChanged() { renderMeLink(); checkIn(true); if (window.__ycaWho) window.__ycaWho(); }
+function whoChanged() { renderMeLink(); checkIn(true); renderCanPlay(); if (window.__ycaWho) window.__ycaWho(); }
 function renderMeLink() {
   const b = $("#meLink"), me = getMe();
   b.hidden = !(DATA && NAMED_ROLES.includes(DATA.role) && people().length);
@@ -1966,28 +2048,325 @@ async function renderSquadAlerts(el, heading) {
   if (el.classList.contains("active")) play(el);
 }
 
+/* ---------- 6. Manager: matchday first, planning the next four games by position ----------
+   What the manager and players change here waits in the club hub until the scheduled sync writes it into the CRM;
+   the app is then rebuilt from the CRM, so the CRM is the record of everything. */
+const PLANNING_URL = HUB_URL ? HUB_URL + "planning" : "", AVAIL_URL = HUB_URL ? HUB_URL + "avail" : "",
+  PLAN_URL = HUB_URL ? HUB_URL + "plan" : "", PLAYER_URL = HUB_URL ? HUB_URL + "player" : "";
+const POSITIONS = [["GK", "KEEPER", "Keeper"], ["DEF", "DEFENCE", "Defence"], ["MID", "MIDFIELD", "Midfield"], ["ATT", "ATTACK", "Attack"]];
+const POS_WORD = Object.fromEntries(POSITIONS.map(p => [p[0], p[2]]));
+const MAX_START = 11, MAX_SUBS = 5;
+let gfxGame = null;   // the squad graphic for a later game than the next one (set from the one-game page)
+let HUBP = null, HUBP_AT = 0, cpTried = false, mgrView = "home", mgrArg = "", plannerPos = "ATT";
+const planDraft = {}, planTimers = {};
+const ARROW_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+
+async function hubPost(url, body) {
+  const r = await fetch(url, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pw: UNLOCK_PW, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "try again in a minute");
+  return j;
+}
+async function loadPlanning(force) {
+  if (!PLANNING_URL || !UNLOCK_PW) return HUBP;
+  if (HUBP && !force && Date.now() - HUBP_AT < 15000) return HUBP;
+  try { HUBP = await hubPost(PLANNING_URL, {}); HUBP_AT = Date.now(); } catch (e) {}
+  return HUBP;
+}
+const todayIso = () => isoDay(new Date());
+function nextGames(n = 4) {
+  return [...(DATA.fixtures || [])].filter(f => f.date >= todayIso()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, n);
+}
+// everyone in the squad: the CRM's list, plus players the manager has added and position changes not yet synced
+function squadPeople() {
+  const edit = (HUBP && HUBP.players && HUBP.players.edit) || {}, add = (HUBP && HUBP.players && HUBP.players.add) || [];
+  const out = people().map(p => edit[p.id] ? { ...p, pos: edit[p.id].pos || "", pos2: edit[p.id].pos2 || "", pending: true } : { ...p });
+  add.forEach(x => out.push({ id: x.pid, name: x.name, pos: x.pos || "", pos2: x.pos2 || "", fresh: true, pending: true }));
+  return out.sort((a, b) => bySurname(a.name, b.name));
+}
+const personById = id => squadPeople().find(p => p.id === id);
+function availOf(date, pid) {
+  const h = HUBP && HUBP.avail && HUBP.avail[date];
+  if (h && h[pid]) return h[pid];
+  return (DATA.avail && DATA.avail[date] && DATA.avail[date][pid]) || null;
+}
+function planOf(date) {
+  if (planDraft[date]) return planDraft[date];
+  const p = (HUBP && HUBP.plan && HUBP.plan[date]) || (DATA.plan && DATA.plan[date]);
+  return p ? { roles: { ...p.roles }, c: p.c || "", gk: p.gk || "", confirmed: !!p.confirmed } : { roles: {}, c: "", gk: "", confirmed: false };
+}
+const countRoles = p => { const v = Object.values(p.roles); return { s: v.filter(r => r === "S").length, b: v.filter(r => r === "B").length }; };
+function savePlan(date, now) {
+  clearTimeout(planTimers[date]);
+  const go = async () => {
+    const p = planDraft[date]; if (!p) return;
+    try {
+      const j = await hubPost(PLAN_URL, { date, ...p });
+      if (HUBP) { HUBP.plan = HUBP.plan || {}; HUBP.plan[date] = j.saved; }
+      if (HUBP && planDraft[date] === p) delete planDraft[date];
+      setSaveNote("Saved");
+    } catch (e) { setSaveNote(`Not saved (${e.message}). It'll try again when you next change something.`); }
+  };
+  setSaveNote("Saving…");
+  if (now) return go();
+  planTimers[date] = setTimeout(go, 1200);
+}
+function setSaveNote(t) { const el = $("#mgrSave"); if (el) el.textContent = t; }
+function gameTitle(g) { return `${g.opponent}${g.homeAway ? ` (${g.homeAway})` : ""}`; }
+function shortName(n) { const parts = cleanName(n).split(/\s+/), last = parts.pop(); return `${esc(parts.join(" "))} <b>${esc(last.toUpperCase())}</b>`; }
+
+function mgrGo(view, arg = "") {
+  mgrView = view; mgrArg = arg;
+  renderManager();
+  window.scrollTo(0, 0);
+}
+function backLink(to = "home", label = "Manager") {
+  return `<button type="button" class="back caps linkish" data-back="${to}">${BACK_SVG}${esc(label)}</button>`;
+}
 function renderManager() {
-  try { const s = JSON.parse(localStorage.getItem(PICK_KEY) || "null"); if (s && Array.isArray(s.on)) pick = s; } catch (e) {}
-  if (!pick.on.length && (DATA.squad || []).length) {
-    pick.on = DATA.squad.map(cleanName);
-    DATA.squad.forEach(n => { if (/\(C\)/i.test(n)) pick.c = cleanName(n); if (/\(GK\)/i.test(n)) pick.gk = cleanName(n); });
-  }
-  const players = allPlayers();
-  pick.on = pick.on.filter(n => players.includes(n));
-  $("#manager").innerHTML = `
+  const el = $("#manager");
+  const views = { home: mgrHome, plan: mgrPlanner, game: mgrGame, players: mgrPlayers, add: mgrAdd, alerts: mgrAlerts, gfx: mgrGraphics, msgs: mgrMessages, result: mgrResult };
+  const panel = el.closest("[role=tabpanel]") || el;   // opening the tab again fetches the latest (the Alerts page sets its own)
+  panel._recheck = () => { if (Date.now() - HUBP_AT > 15000 && ["home", "plan"].includes(mgrView)) loadPlanning(true).then(() => renderManager()); };
+  (views[mgrView] || mgrHome)(el);
+  el.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => mgrGo(b.dataset.back)));
+  el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => mgrGo(b.dataset.go, b.dataset.arg || "")));
+  if (!HUBP && PLANNING_URL) loadPlanning().then(j => { if (j) renderManager(); });
+}
+
+function mgrHome(el) {
+  const games = nextGames(), m = games[0];
+  const box = g => {
+    const p = planOf(g.date), n = countRoles(p), d = parseDate(g.date);
+    const state = p.confirmed ? "Confirmed" : n.s + n.b ? `${n.s} + ${n.b}` : "Not started";
+    const cls = p.confirmed ? "gbox done" : n.s + n.b ? "gbox" : "gbox todo";
+    return `<button type="button" class="${cls}" data-go="game" data-arg="${g.date}"><span class="display">${d ? d.getDate() : ""}</span><span class="caps">${esc(fmt(g.date, { month: "short" }))} · ${esc(g.opponent)}</span><span class="caps">${state}</span></button>`;
+  };
+  const silent = m ? squadPeople().filter(p => !availOf(m.date, p.id)).length : 0;
+  el.innerHTML = `
     <h2 class="panel-title display">Manager</h2>
-    <p class="panel-sub serif">Pick the squad and copy messages for the group chat</p>
-    ${sectionHead("Pick the squad")}
-    <p class="empty serif" style="margin-top:4px">Tap players in or out. The list comes out in alphabetical order.</p>
-    <div class="pick-grid">${players.map(n => `<button type="button" class="pick" data-name="${esc(n)}">${nameHtml(n)}</button>`).join("")}</div>
-    <div class="pick-bar"><span class="caps" id="pickCount"></span><button type="button" class="linkbtn" id="pickClear">Clear all</button></div>
-    <div class="roles">
-      <div><label class="caps" for="pickC">Captain</label><div class="select-wrap"><select id="pickC"></select></div></div>
-      <div><label class="caps" for="pickGK">Goalkeeper</label><div class="select-wrap"><select id="pickGK"></select></div></div>
+    ${m ? `<p class="mg-date serif">${esc(fmt(m.date, { weekday: "long", day: "numeric", month: "long" }))}</p>
+    <div class="mg-next"><span class="display">${esc(m.opponent)}</span><span class="caps">${[haWord(m.homeAway), m.kickOff ? fmtTime(m.kickOff) : ""].filter(Boolean).map(esc).join(" · ")}</span></div>
+    ${sectionHead("Next " + (games.length > 1 ? games.length + " games" : "game"))}
+    <div class="gboxes" style="grid-template-columns:repeat(${games.length}, minmax(0, 1fr))">${games.map(box).join("")}</div>
+    <p class="mg-note">${silent ? `${silent} player${silent === 1 ? "" : "s"} still to say if they can play on ${esc(fmt(m.date, { day: "numeric", month: "short" }))}` : "Everyone has said whether they can play"}</p>`
+    : `<p class="panel-sub serif">No games coming up yet</p>`}
+    <div class="mg-actions">
+      ${m ? `<button type="button" class="btn hot" data-go="plan">PLAN THE SQUAD ${ARROW_SVG}</button>` : ""}
+      <button type="button" class="btn ghost" data-go="result">ENTER A RESULT ${ARROW_SVG}</button>
     </div>
-    <div class="msg"><label class="caps" for="squadMsg">Squad message</label><textarea id="squadMsg" rows="12"></textarea><button type="button" class="btn" id="copySquad">COPY SQUAD MESSAGE</button></div>
-    ${sectionHead("Graphics")}
-    <p class="empty serif" style="margin-top:4px">Make a picture to save to your photos or share in the group.</p>
+    ${sectionHead("More")}
+    <div class="gfx-grid">
+      <button type="button" class="btn" data-go="players">PLAYERS</button>
+      <button type="button" class="btn" data-go="alerts">ALERTS</button>
+      <button type="button" class="btn" data-go="gfx">GRAPHICS</button>
+      <button type="button" class="btn" data-go="msgs">MESSAGES</button>
+    </div>`;
+}
+
+/* the planner: one position across the next four games */
+function cellState(date, p) {
+  const plan = planOf(date), r = plan.roles[p.id], a = availOf(date, p.id);
+  if (r) return r;
+  return !a ? "?" : a.a === "N" ? "X" : a.a === "M" ? "M" : "-";
+}
+const CELL_WORD = { S: "S", B: "SUB", "-": "–", "?": "?", M: "M?", X: "✕" };
+function mgrPlanner(el) {
+  const games = nextGames(), all = squadPeople();
+  const unset = all.filter(p => !p.pos);
+  const tabs = [...POSITIONS.map(([k, label]) => [k, label]), ...(unset.length ? [["NONE", "NOT SET"]] : [])];
+  if (!tabs.some(t => t[0] === plannerPos)) plannerPos = "ATT";
+  const rows = plannerPos === "NONE" ? unset
+    : [...all.filter(p => p.pos === plannerPos), ...all.filter(p => p.pos !== plannerPos && p.pos2 === plannerPos)];
+  const tally = p => { const t = (DATA.starts || {})[p.id] || [0, 0]; return `Starts ${t[0]} · Subs ${t[1]}`; };
+  const totals = games.map(g => {
+    const plan = planOf(g.date);
+    const mine = rows.filter(p => plan.roles[p.id]);
+    const s = mine.filter(p => plan.roles[p.id] === "S").length, b = mine.filter(p => plan.roles[p.id] === "B").length;
+    const warn = plannerPos !== "NONE" && (b > 1 ? `${b} ON BENCH` : (b === 0 && s > 0 && plannerPos !== "GK") ? "NO BACK-UP" : "");
+    return `<span class="pl-total ${warn ? "warn" : ""}">${s} S · ${b} SUB${warn ? `<br>${warn}` : ""}</span>`;
+  });
+  const whole = games.map(g => { const n = countRoles(planOf(g.date)); return `${n.s}/${MAX_START} + ${n.b}`; });
+  el.innerHTML = `
+    ${backLink()}
+    <h2 class="panel-title display" style="font-size:40px">Plan the squad</h2>
+    <p class="panel-sub serif">Tap a box: start, sub, not picked</p>
+    <div class="seg" style="grid-template-columns:repeat(${tabs.length}, minmax(0, 1fr))">${tabs.map(([k, l]) => `<button type="button" class="display ${plannerPos === k ? "on" : ""}" data-pos="${k}">${l}</button>`).join("")}</div>
+    ${games.length ? `<div class="pl-grid" style="grid-template-columns:minmax(96px, 1.3fr) repeat(${games.length}, minmax(0, 1fr))">
+      <span></span>
+      ${games.map((g, i) => `<button type="button" class="pl-head" data-go="game" data-arg="${g.date}"><span class="display">${esc(fmt(g.date, { day: "numeric", month: "short" }))}</span><span class="caps">${esc(g.opponent)}</span><span class="caps whole">${whole[i]}</span></button>`).join("")}
+      ${rows.map(p => `<span class="pl-name">${shortName(p.name)}${plannerPos !== "NONE" && p.pos !== plannerPos ? ` <span class="caps also">also</span>` : ""}<span class="tally">${tally(p)}</span></span>
+        ${games.map(g => { const s = cellState(g.date, p); return `<button type="button" class="cell c-${s === "-" ? "free" : s === "?" ? "none" : s}" data-cell="${g.date}|${esc(p.id)}" ${s === "X" ? `aria-disabled="true"` : ""}>${CELL_WORD[s]}</button>`; }).join("")}`).join("")}
+      ${rows.length ? `<span class="caps pl-label">This position</span>${totals.join("")}` : ""}
+    </div>
+    ${rows.length ? "" : emptyLine(plannerPos === "NONE" ? "Everyone has a position." : "No players in this position yet. Set positions on the Players page.")}
+    <div class="pl-key"><span><b>S</b> start</span><span><b class="accent">SUB</b> on the bench</span><span>– available</span><span>M? maybe</span><span>? no reply</span><span>✕ can't</span></div>
+    <p class="mg-note" id="mgrSave">${HUBP ? "Changes save as you go." : "Loading the latest…"}</p>`
+    : emptyLine("No games coming up.")}
+    <p class="mg-note">Tap a date for that game's squad, captain and keeper, and to send it.</p>`;
+  el.querySelectorAll("[data-pos]").forEach(b => b.addEventListener("click", () => { plannerPos = b.dataset.pos; renderManager(); }));
+  el.querySelectorAll("[data-cell]").forEach(b => b.addEventListener("click", () => {
+    const [date, pid] = b.dataset.cell.split("|");
+    const p = personById(pid); if (!p) return;
+    const cur = cellState(date, p); if (cur === "X") return;
+    const plan = planDraft[date] = planOf(date), n = countRoles(plan);
+    let next = cur === "S" ? "B" : cur === "B" ? "" : "S";
+    if (next === "S" && n.s >= MAX_START) next = "B";
+    if (next === "B" && n.b >= MAX_SUBS && cur !== "B") next = "";
+    if (next) plan.roles[pid] = next; else { delete plan.roles[pid]; if (plan.c === pid) plan.c = ""; if (plan.gk === pid) plan.gk = ""; }
+    if (next === "S" && p.pos === "GK" && !plan.gk) plan.gk = pid;
+    plan.confirmed = false;
+    savePlan(date);
+    const y = window.scrollY; renderManager(); window.scrollTo(0, y);
+  }));
+}
+
+/* one game: the starting eleven by position, the bench, captain and keeper, then confirm and send */
+function gameMessage(g, plan) {
+  const name = pid => { const p = personById(pid); return p ? cleanName(p.name) : ""; };
+  const tag = pid => (pid === plan.c ? " (C)" : "") + (pid === plan.gk ? " (GK)" : "");
+  const starters = Object.keys(plan.roles).filter(k => plan.roles[k] === "S").map(k => [name(k), k]).filter(x => x[0]).sort((a, b) => bySurname(a[0], b[0]));
+  const subs = Object.keys(plan.roles).filter(k => plan.roles[k] === "B").map(k => [name(k), k]).filter(x => x[0]).sort((a, b) => bySurname(a[0], b[0]));
+  const head = `Squad vs ${g.opponent}${g.homeAway ? ` (${haWord(g.homeAway)})` : ""} – ${fmt(g.date, { weekday: "short", day: "numeric", month: "short" })}:`;
+  const meet = [g.kickOff ? `KO ${fmtTime(g.kickOff)}` : ""].filter(Boolean);
+  if (g.date === (DATA.nextMatch || {}).date) { const nm = DATA.nextMatch; if (arrivalTime(nm)) meet.unshift(`Meet ${fmtTime(arrivalTime(nm))}`); if (nm.ground) meet.push(`at ${[nm.ground, nm.postcode].filter(Boolean).join(", ")}`); }
+  return `${head}\n\n${starters.map(([n, k], i) => `${i + 1}. ${n}${tag(k)}`).join("\n")}${subs.length ? `\n\nSubs:\n${subs.map(([n, k]) => `${n}${tag(k)}`).join("\n")}` : ""}${meet.length ? `\n\n${meet.join(" · ")}.` : ""}`;
+}
+function mgrGame(el) {
+  const g = nextGames().find(x => x.date === mgrArg) || (DATA.fixtures || []).find(x => x.date === mgrArg);
+  if (!g) return mgrGo("home");
+  const plan = planOf(g.date), n = countRoles(plan), all = squadPeople();
+  const picked = r => all.filter(p => plan.roles[p.id] === r);
+  const chip = p => `<span class="chip">${shortName(p.name)}${[p.id === plan.c ? "C" : "", p.id === plan.gk ? "GK" : "", plan.roles[p.id] === "B" && p.pos ? p.pos : ""].filter(Boolean).map(t => `<span class="display ctag">${t}</span>`).join("")}</span>`;
+  const groups = [...POSITIONS.map(([k, , w]) => [w, picked("S").filter(p => p.pos === k)]), ["Position not set", picked("S").filter(p => !p.pos)]].filter(x => x[1].length);
+  const opts = sel => `<option value="">None</option>` + [...picked("S"), ...picked("B")].map(p => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(cleanName(p.name))}</option>`).join("");
+  const free = all.filter(p => !plan.roles[p.id] && availOf(g.date, p.id) && availOf(g.date, p.id).a !== "N");
+  el.innerHTML = `
+    ${backLink("plan", "Plan the squad")}
+    <h2 class="panel-title display" style="font-size:36px">${esc(gameTitle(g))}</h2>
+    <p class="panel-sub serif">${esc(fmt(g.date, { weekday: "long", day: "numeric", month: "long" }))}${g.kickOff ? " · " + esc(fmtTime(g.kickOff)) : ""}${plan.confirmed ? " · Confirmed" : ""}</p>
+    <div class="gm-count"><div><span class="display">${n.s}/${MAX_START}</span> <span class="caps">starting</span></div><div><span class="display">${n.b}/${MAX_SUBS}</span> <span class="caps">subs</span></div></div>
+    ${groups.map(([w, ps]) => `<div class="caps gm-group">${esc(w)}</div><div class="chips">${ps.map(chip).join("")}</div>`).join("") || emptyLine("Nobody starting yet.")}
+    ${sectionHead("Subs")}
+    <div class="chips">${picked("B").map(chip).join("")}${n.b < MAX_SUBS ? `<span class="chip empty-chip">${n.b ? "+ sub (optional)" : "No subs yet (optional)"}</span>` : ""}</div>
+    <p class="mg-note">Change who starts and who's on the bench on the planner.${free.length ? ` Available and not picked: ${free.map(p => esc(cleanName(p.name))).join(", ")}.` : ""}</p>
+    <div class="roles">
+      <div><label class="caps" for="gmC">Captain</label><div class="select-wrap"><select id="gmC">${opts(plan.c)}</select></div></div>
+      <div><label class="caps" for="gmGK">Goalkeeper</label><div class="select-wrap"><select id="gmGK">${opts(plan.gk)}</select></div></div>
+    </div>
+    <div class="msg"><label class="caps" for="gmMsg">Squad message</label><textarea id="gmMsg" rows="12">${esc(gameMessage(g, plan))}</textarea></div>
+    <label class="gm-alert"><input type="checkbox" id="gmAlert" checked> Send an alert to the ${n.s + n.b} picked players</label>
+    <button type="button" class="btn hot wide" id="gmSend" ${n.s + n.b ? "" : "disabled"}>CONFIRM AND SEND ${ARROW_SVG}</button>
+    <p class="mg-note" id="mgrSave"></p>
+    <div class="gfx-grid" style="margin-top:12px"><button type="button" class="btn ghost" id="gmCopy">COPY MESSAGE</button><button type="button" class="btn ghost" id="gmGfx">SQUAD GRAPHIC</button></div>`;
+  const edit = () => planDraft[g.date] = planOf(g.date);
+  $("#gmC").addEventListener("change", e => { const p = edit(); p.c = e.target.value; savePlan(g.date); $("#gmMsg").value = gameMessage(g, p); });
+  $("#gmGK").addEventListener("change", e => { const p = edit(); p.gk = e.target.value; savePlan(g.date); $("#gmMsg").value = gameMessage(g, p); });
+  $("#gmCopy").addEventListener("click", e => copyText($("#gmMsg").value, e.currentTarget));
+  $("#gmGfx").addEventListener("click", e => { usePlanForGraphic(g); openGraphic("squad", e.currentTarget); });
+  $("#gmSend").addEventListener("click", async e => {
+    const btn = e.currentTarget, old = btn.innerHTML; btn.disabled = true; btn.textContent = "SENDING…";
+    const p = edit(); p.confirmed = true;
+    await savePlan(g.date, true);
+    usePlanForGraphic(g);
+    let note = planDraft[g.date] ? "" : "Squad saved.";
+    if ($("#gmAlert").checked) {
+      const pids = Object.keys(p.roles).filter(k => !k.startsWith("NEW-"));
+      const msg = `You're in the squad for ${fmt(g.date, { weekday: "short", day: "numeric", month: "short" })} v ${g.opponent}. Open the app for details.`;
+      try { const j = await hubPost(ALERT_URL, { pids, message: msg }); note += ` Alert sent to ${j.phones} phone${j.phones === 1 ? "" : "s"}.`; }
+      catch (err) { note += ` Alert not sent (${err.message}).`; }
+    }
+    copyText($("#gmMsg").value, btn);
+    btn.disabled = false; btn.innerHTML = old;
+    setSaveNote(`${note.trim()} The squad message is copied, ready for the group chat.`);
+  });
+}
+function usePlanForGraphic(g) {
+  const plan = planOf(g.date), nm = pid => { const p = personById(pid); return p ? cleanName(p.name) : ""; };
+  pick = { on: Object.keys(plan.roles).map(nm).filter(Boolean), c: nm(plan.c), gk: nm(plan.gk) };
+  gfxGame = g.date === (DATA.nextMatch || {}).date ? null : g;
+  try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch (e) {}
+}
+
+/* players: positions, and adding someone new */
+function posSeg(name, sel, optional) {
+  return `<div class="seg pos-seg" data-seg="${name}">${optional ? `<button type="button" class="display ${!sel ? "on" : ""}" data-v="">NONE</button>` : ""}${POSITIONS.map(([k]) => `<button type="button" class="display ${sel === k ? "on" : ""}" data-v="${k}">${k}</button>`).join("")}</div>`;
+}
+function wireSegs(root) {
+  root.querySelectorAll("[data-seg]").forEach(s => s.addEventListener("click", e => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    s.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); s.dataset.val = b.dataset.v;
+  }));
+  root.querySelectorAll("[data-seg]").forEach(s => { const on = s.querySelector(".on"); s.dataset.val = on ? on.dataset.v : ""; });
+}
+function mgrPlayers(el) {
+  const all = squadPeople();
+  el.innerHTML = `
+    ${backLink()}
+    <h2 class="panel-title display" style="font-size:40px">Players</h2>
+    <p class="panel-sub serif">${all.length} players · tap one to change their position</p>
+    <button type="button" class="btn hot wide" data-go="add">+ ADD A PLAYER</button>
+    <div class="pl-list">${all.map(p => `<div class="pl-row" data-pid="${esc(p.id)}">
+      <button type="button" class="pl-line"><span class="nm">${shortName(p.name)}${p.fresh ? ` <span class="caps new">new</span>` : ""}</span>
+        ${p.pos2 ? `<span class="caps pos2">${p.pos2}</span>` : ""}${p.pos ? `<span class="display pos1">${p.pos}</span>` : `<span class="caps unset">Set position</span>`}</button>
+      </div>`).join("")}</div>
+    <p class="mg-note">New players and position changes go into the club's player list at the next sync.</p>`;
+  el.querySelectorAll(".pl-line").forEach(b => b.addEventListener("click", () => {
+    const row = b.parentElement, open = row.querySelector(".pl-edit");
+    el.querySelectorAll(".pl-edit").forEach(x => x.remove());
+    if (open) return;
+    const p = personById(row.dataset.pid); if (!p) return;
+    const box = document.createElement("div"); box.className = "pl-edit";
+    box.innerHTML = `<div class="caps">Position</div>${posSeg("pos", p.pos, false)}<div class="caps">Can also play</div>${posSeg("pos2", p.pos2, true)}
+      <button type="button" class="btn wide">SAVE</button><p class="mg-note"></p>`;
+    row.appendChild(box); wireSegs(box);
+    box.querySelector(".btn").addEventListener("click", async e => {
+      const pos = box.querySelector('[data-seg="pos"]').dataset.val, pos2 = box.querySelector('[data-seg="pos2"]').dataset.val;
+      if (!pos) { box.querySelector(".mg-note").textContent = "Pick their main position."; return; }
+      e.currentTarget.textContent = "SAVING…";
+      try {
+        await hubPost(PLAYER_URL, { pid: p.id, pos, pos2: pos2 === pos ? "" : pos2 });
+        await loadPlanning(true); renderManager();
+      } catch (err) { e.currentTarget.textContent = "SAVE"; box.querySelector(".mg-note").textContent = `Not saved (${err.message}).`; }
+    });
+  }));
+}
+function mgrAdd(el) {
+  el.innerHTML = `
+    ${backLink("players", "Players")}
+    <h2 class="panel-title display" style="font-size:40px">Add a player</h2>
+    <p class="panel-sub serif">They'll be in the squad list straight away</p>
+    <label class="caps ap-field">First name<input id="apFirst" type="text" autocomplete="off" placeholder="e.g. Charlie"></label>
+    <label class="caps ap-field">Surname<input id="apLast" type="text" autocomplete="off" placeholder="e.g. Whitlam"></label>
+    <label class="caps ap-field">Name in the app (optional)<input id="apName" type="text" autocomplete="off" placeholder="If different, e.g. Charlie W"></label>
+    <div class="caps ap-field">Position</div>${posSeg("pos", "", false)}
+    <div class="caps ap-field">Can also play (optional)</div>${posSeg("pos2", "", true)}
+    <button type="button" class="btn hot wide" id="apGo" style="margin-top:18px">ADD PLAYER</button>
+    <p class="mg-note" id="apNote">Goes into the club's player list at the next sync.</p>`;
+  wireSegs(el);
+  $("#apGo").addEventListener("click", async e => {
+    const v = id => $(id).value.trim(), note = $("#apNote");
+    const add = { first: v("#apFirst"), last: v("#apLast"), name: v("#apName"), pos: $('[data-seg="pos"]', el).dataset.val, pos2: $('[data-seg="pos2"]', el).dataset.val };
+    if (!add.first || !add.last) { note.textContent = "Put in their first name and surname."; return; }
+    if (!add.pos) { note.textContent = "Pick their position."; return; }
+    if (squadPeople().some(p => cleanName(p.name).toLowerCase() === (add.name || `${add.first} ${add.last}`).toLowerCase())) { note.textContent = "There's already a player with that name. Use a different name in the app."; return; }
+    e.currentTarget.textContent = "ADDING…";
+    try { await hubPost(PLAYER_URL, { add }); await loadPlanning(true); mgrGo("players"); }
+    catch (err) { e.currentTarget.textContent = "ADD PLAYER"; note.textContent = `Not added (${err.message}).`; }
+  });
+}
+
+/* the other manager pages, as they were */
+function mgrAlerts(el) {
+  el.innerHTML = backLink() + `<div id="mgrAlerts"></div>`;
+  renderSquadAlerts($("#mgrAlerts"), `<h2 class="panel-title display" style="font-size:40px">Alerts</h2><p class="panel-sub serif">Who's got the app and match alerts on their phone</p>`);
+}
+function mgrGraphics(el) {
+  gfxGame = null;
+  el.innerHTML = `${backLink()}
+    <h2 class="panel-title display" style="font-size:40px">Graphics</h2>
+    <p class="panel-sub serif">Make a picture to save to your photos or share in the group</p>
     <div class="gfx-grid">
       <button type="button" class="btn" data-gfx="matchday">MATCHDAY</button>
       <button type="button" class="btn" data-gfx="squad">SQUAD</button>
@@ -1997,21 +2376,60 @@ function renderManager() {
       <button type="button" class="btn" data-gfx="fixtures">FIXTURES</button>
       <button type="button" class="btn" data-gfx="table">LEAGUE TABLE</button>
       <button type="button" class="btn" data-gfx="scorers">TOP SCORERS</button>
-    </div>
-    ${sectionHead("Messages")}
-    ${templates().map(([title, text], i) => `<div class="msg"><label class="caps" for="tpl${i}">${esc(title)}</label><textarea id="tpl${i}" rows="7">${esc(text)}</textarea><button type="button" class="btn" data-copy="tpl${i}">COPY</button></div>`).join("")}`;
-  $("#manager").querySelectorAll(".pick").forEach(b => b.addEventListener("click", () => {
-    const n = b.dataset.name; pick.on = pick.on.includes(n) ? pick.on.filter(x => x !== n) : [...pick.on, n]; refreshPick();
+    </div>`;
+  el.querySelectorAll("[data-gfx]").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.gfx === "squad") { const g = nextGames(1)[0]; if (g && Object.keys(planOf(g.date).roles).length) usePlanForGraphic(g); }
+    openGraphic(b.dataset.gfx, b);
   }));
-  $("#pickClear").addEventListener("click", () => { pick = { on: [], c: "", gk: "" }; refreshPick(); });
-  $("#pickC").addEventListener("change", e => { pick.c = e.target.value; refreshPick(); });
-  $("#pickGK").addEventListener("change", e => { pick.gk = e.target.value; refreshPick(); });
-  $("#copySquad").addEventListener("click", e => copyText($("#squadMsg").value, e.currentTarget));
-  $("#manager").querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => copyText($("#" + b.dataset.copy).value, b)));
-  const sa = document.createElement("div"); $("#manager").appendChild(sa);
-  renderSquadAlerts(sa, sectionHead("Squad &amp; alerts") + `<p class="empty serif" style="margin-top:4px">Who's got the app and match alerts on their phone.</p>`);
-  $("#manager").querySelectorAll("[data-gfx]").forEach(b => b.addEventListener("click", () => openGraphic(b.dataset.gfx, b)));
-  refreshPick();
+}
+function mgrMessages(el) {
+  el.innerHTML = `${backLink()}
+    <h2 class="panel-title display" style="font-size:40px">Messages</h2>
+    <p class="panel-sub serif">Copy a message for the group chat</p>
+    ${templates().map(([title, text], i) => `<div class="msg"><label class="caps" for="tpl${i}">${esc(title)}</label><textarea id="tpl${i}" rows="7">${esc(text)}</textarea><button type="button" class="btn" data-copy="tpl${i}">COPY</button></div>`).join("")}`;
+  el.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => copyText($("#" + b.dataset.copy).value, b)));
+}
+function mgrResult(el) {
+  if (TABS.includes("live")) { mgrView = "home"; mgrHome(el); return show("live", true); }
+  el.innerHTML = backLink() + `<div id="mgrScore"></div>`;
+  renderScore($("#mgrScore"));
+}
+
+/* players: "can you play?" for the next four games, on the Fixtures tab */
+function renderCanPlay() {
+  const box = $("#canPlay"); if (!box) return;
+  if (!DATA || !["players", "manager"].includes(DATA.role) || !HAS("availability") || !AVAIL_URL) { box.innerHTML = ""; return; }
+  const games = nextGames(), me = getMe();
+  if (!games.length) { box.innerHTML = ""; return; }
+  if (!me || !me.id) {
+    box.innerHTML = `${sectionHead("Can you play?")}<p class="empty serif" style="margin-top:4px">Tell the club who you are, then say which games you can play.</p><button type="button" class="btn wide" id="cpWho">PICK YOUR NAME</button>`;
+    $("#cpWho").addEventListener("click", () => askWho(true));
+    return;
+  }
+  const row = g => {
+    const a = availOf(g.date, me.id), v = a ? a.a : "";
+    return `<div class="cp-row" data-date="${g.date}">
+      <div class="cp-game"><span class="display">${esc(fmt(g.date, { weekday: "short", day: "numeric", month: "short" }))}</span> <span class="caps">${esc(gameTitle(g))}</span></div>
+      <div class="seg cp-seg">${[["Y", "I'M IN"], ["M", "MAYBE"], ["N", "CAN'T"]].map(([k, l]) => `<button type="button" class="display ${v === k ? "on c-" + k : ""}" data-a="${k}">${l}</button>`).join("")}</div>
+      ${v ? `<input class="cp-note" type="text" maxlength="80" placeholder="Add a note (optional), e.g. late" value="${esc((a && a.note) || "")}">` : ""}
+    </div>`;
+  };
+  box.innerHTML = `${sectionHead("Can you play?")}<p class="empty serif" style="margin-top:4px">${esc(me.name)}: let the manager know for the next ${games.length > 1 ? games.length + " games" : "game"}.</p>${games.map(row).join("")}<p class="mg-note" id="cpNote"></p>`;
+  const send = async (date, a, note) => {
+    $("#cpNote").textContent = "Saving…";
+    try {
+      const j = await hubPost(AVAIL_URL, { pid: me.id, date, a, note });
+      if (HUBP) { HUBP.avail = HUBP.avail || {}; HUBP.avail[date] = HUBP.avail[date] || {}; HUBP.avail[date][me.id] = j.saved; }
+      else await loadPlanning(true);
+      renderCanPlay(); $("#cpNote").textContent = "Saved. The manager can see it now.";
+    } catch (e) { $("#cpNote").textContent = `Not saved (${e.message}).`; }
+  };
+  box.querySelectorAll(".cp-row").forEach(r => {
+    r.querySelectorAll("[data-a]").forEach(b => b.addEventListener("click", () => send(r.dataset.date, b.dataset.a, (r.querySelector(".cp-note") || {}).value || "")));
+    const n = r.querySelector(".cp-note");
+    if (n) n.addEventListener("change", () => { const a = availOf(r.dataset.date, me.id); if (a) send(r.dataset.date, a.a, n.value); });
+  });
+  if (!HUBP && !cpTried) { cpTried = true; loadPlanning().then(j => { if (j) renderCanPlay(); }); }
 }
 
 /* ---------- 7. Manager graphics (drawn on a canvas, 1080 x 1350) ---------- */
@@ -2110,7 +2528,7 @@ const gfx = {
     return c;
   },
   squad() {
-    const m = DATA.nextMatch || {};
+    const m = gfxGame || DATA.nextMatch || {};
     let names = pick.on.length ? [...pick.on].sort(bySurname).map(n => n + (n === pick.c ? " (C)" : "") + (n === pick.gk ? " (GK)" : "")) : [...(DATA.squad || [])].sort(bySurname);
     if (!names.length) return null;
     const sub = m.opponent ? `v ${m.opponent}${m.homeAway ? ` (${haWord(m.homeAway)})` : ""}${m.date ? " · " + fmt(m.date, { weekday: "long", day: "numeric", month: "long" }) : ""}` : "";

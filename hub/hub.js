@@ -11,6 +11,10 @@
 //   POST /api/device   any club password: a phone checks in (who it is, app on home screen?, alerts on?)
 //   POST /api/devices  manager or admin: every phone that has checked in, for the Squad & alerts screen
 //   POST /api/alert    manager or admin: send an alert to chosen players (by player ID, so every phone they've turned alerts on gets it)
+//   POST /api/planning any club password: availability, plus (manager/admin) the plans and new players not yet in the CRM
+//   POST /api/avail    any club password: a player's "can you play?" for one game (Y / M / N, with a note)
+//   POST /api/plan     manager or admin: who starts and who's on the bench for one game, captain, keeper, confirmed
+//   POST /api/player   manager or admin: add a player, or change a player's positions
 // Passwords: only their hashes are here (sha-256 of "yca:<slug>:" + password in capitals), built from the sheet's Access tab.
 // Cloudflare settings: KV namespace bound as SCORES; secret ONESIGNAL_KEY only once the club has its own OneSignal app.
 export const CLUB = {{HUB_CONFIG}};
@@ -287,6 +291,72 @@ async function alert(body, env) {
   return reply({ sent: true, phones: subs.length, left: ALERTS_A_DAY - sentToday - 1, warnings: results.flatMap(j => [].concat(j.errors || [])) });
 }
 
+/* ---------- planning: availability, the manager's plan for the next games, new players and positions ----------
+   Held here only until the scheduled sync has written them into the CRM; the app is then rebuilt from the CRM
+   and these entries are cleared, so the CRM stays the record of everything. */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const POS = ['GK', 'DEF', 'MID', 'ATT'];
+const clean = (v, n) => String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+const soon = d => { const t = Date.parse(d + 'T12:00:00Z'), now = Date.now(); return t > now - 2 * 86400e3 && t < now + 120 * 86400e3; };
+
+async function planning(path, body, env) {
+  const role = await who(body.pw, env);
+  if (!role) return reply({ error: 'not allowed' }, 403);
+  const boss = ['manager', 'admin'].includes(role);
+  const [avail, plan, players] = await Promise.all(['avail', 'plan', 'players'].map(k => env.SCORES.get(k, 'json')));
+  const A = avail || {}, P = plan || {}, N = players || { add: [], edit: {} };
+  if (path === '/planning')
+    return reply(boss ? { avail: A, plan: P, players: N } : { avail: A, players: { add: N.add.map(({ pid, name }) => ({ pid, name })), edit: {} } }, 200, { 'Cache-Control': 'no-store' });
+
+  if (path === '/avail') {   // a player (or the manager for them): can you play?
+    const pid = String(body.pid || ''), date = String(body.date || ''), a = String(body.a || '');
+    if (!PID_RE.test(pid) || !DATE_RE.test(date) || !soon(date) || !['Y', 'M', 'N', ''].includes(a)) return reply({ error: 'bad request' }, 400);
+    A[date] = A[date] || {};
+    if (!a) delete A[date][pid];
+    else A[date][pid] = { a, note: clean(body.note, 80), by: role, at: new Date().toISOString() };
+    await env.SCORES.put('avail', JSON.stringify(A));
+    return reply({ saved: A[date][pid] || null });
+  }
+  if (!boss) return reply({ error: 'not allowed' }, 403);
+
+  if (path === '/plan') {   // the manager's picks for one game: who starts, who's on the bench, captain and keeper
+    const date = String(body.date || '');
+    if (!DATE_RE.test(date) || !soon(date)) return reply({ error: 'bad request' }, 400);
+    const roles = Object.fromEntries(Object.entries(body.roles && typeof body.roles === 'object' ? body.roles : {})
+      .filter(([p, r]) => PID_RE.test(p) && ['S', 'B'].includes(r)).slice(0, 40));
+    if (Object.values(roles).filter(r => r === 'S').length > 11 || Object.values(roles).filter(r => r === 'B').length > 5)
+      return reply({ error: 'that is more than 11 starting or 5 subs' }, 400);
+    const pick1 = v => (roles[v] ? v : '');
+    P[date] = { roles, c: pick1(body.c), gk: pick1(body.gk), confirmed: !!body.confirmed, at: new Date().toISOString() };
+    await env.SCORES.put('plan', JSON.stringify(P));
+    return reply({ saved: P[date] });
+  }
+  if (path === '/player') {
+    if (body.add) {   // a new player: given a stand-in ID (NEW-001) until the sync gives them their club ID in the CRM
+      const first = clean(body.add.first, 20), last = clean(body.add.last, 25);
+      const name = clean(body.add.name, 40) || `${first} ${last}`.trim();
+      if (!NAME_RE.test(first) || !NAME_RE.test(last) || !NAME_RE.test(name)) return reply({ error: 'check the name (letters only)' }, 400);
+      if (N.add.length >= 30) return reply({ error: 'too many new players waiting for the sync' }, 400);
+      if (N.add.some(x => x.name.toLowerCase() === name.toLowerCase())) return reply({ error: 'that player is already waiting to be added' }, 400);
+      const n = Math.max(0, ...N.add.map(x => Number(x.pid.slice(4)))) + 1;
+      const rec = { pid: 'NEW-' + String(n).padStart(3, '0'), first, last, name, pos: POS.includes(body.add.pos) ? body.add.pos : '',
+        pos2: POS.includes(body.add.pos2) ? body.add.pos2 : '', by: role, at: new Date().toISOString() };
+      N.add.push(rec);
+      await env.SCORES.put('players', JSON.stringify(N));
+      return reply({ saved: rec });
+    }
+    const pid = String(body.pid || '');   // a change of position
+    if (!PID_RE.test(pid)) return reply({ error: 'bad request' }, 400);
+    const pos = POS.includes(body.pos) ? body.pos : '', pos2 = POS.includes(body.pos2) && body.pos2 !== pos ? body.pos2 : '';
+    const fresh = N.add.find(x => x.pid === pid);
+    if (fresh) Object.assign(fresh, { pos, pos2 });
+    else N.edit[pid] = { pos, pos2, at: new Date().toISOString() };
+    await env.SCORES.put('players', JSON.stringify(N));
+    return reply({ saved: { pid, pos, pos2 } });
+  }
+  return reply({ error: 'not found' }, 404);
+}
+
 export async function hub(req, env, ctx) {
   {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -317,6 +387,11 @@ export async function hub(req, env, ctx) {
       try { body = await req.json(); } catch { return reply({ error: 'bad request' }, 400); }
       body = withKey(req, body);
       return path === '/device' ? device(body, env) : path === '/devices' ? devices(body, env) : alert(body, env);
+    }
+    if (['/planning', '/avail', '/plan', '/player'].includes(path) && req.method === 'POST') {
+      let body;
+      try { body = await req.json(); } catch { return reply({ error: 'bad request' }, 400); }
+      return planning(path, withKey(req, body), env);
     }
     if (path === '/subs' && req.method === 'POST') {
       let body;

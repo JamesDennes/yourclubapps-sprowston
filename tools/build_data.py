@@ -114,6 +114,42 @@ def master(sheet, cfg, today, conf):
                       "kickOff": hhmm(col(m, "Kick-off")), "arrival": hhmm(col(m, "Arrive by")),
                       "ground": col(m, "Ground"), "address": col(m, "Address"), "postcode": col(m, "Postcode"),
                       "preview": col(m, "Match preview")}
+    # planning, from the Availability tab: who can play, and the manager's picks (Role: Start / Sub), for the games ahead
+    POSN = {"gk": "GK", "keeper": "GK", "goalkeeper": "GK", "def": "DEF", "defence": "DEF", "defender": "DEF",
+            "mid": "MID", "midfield": "MID", "midfielder": "MID", "att": "ATT", "attack": "ATT", "striker": "ATT", "forward": "ATT"}
+    pos_of = lambda v: POSN.get(str(v).strip().lower(), "")
+    pid_of = {col(p, "Name in app").lower(): col(p, "Player ID") for p in players}
+    ahead = {d for d, m in games if d >= today}
+    avail, plan = {}, {}
+    for r in for_club(sheet.get("Availability", []), cid):
+        d = iso(col(r, "Match date"))
+        pid = col(r, "Player ID") or pid_of.get(col(r, "Player").lower(), "")
+        if d not in ahead or not pid: continue
+        a = {"yes": "Y", "y": "Y", "no": "N", "n": "N", "maybe": "M", "m": "M"}.get(col(r, "Available").lower(), "")
+        if a: avail.setdefault(d, {})[pid] = {"a": a, **({"note": col(r, "Note")} if col(r, "Note") else {})}
+        role = {"start": "S", "started": "S", "sub": "B", "bench": "B"}.get(col(r, "Role").lower(), "")
+        if role:
+            g = plan.setdefault(d, {"roles": {}, "c": "", "gk": "", "confirmed": False})
+            g["roles"][pid] = role
+            tag = col(r, "Tag").upper()
+            if "C" in tag.replace("VC", ""): g["c"] = pid
+            if "GK" in tag: g["gk"] = pid
+            if yes(col(r, "Picked")): g["confirmed"] = True
+    # this season's starts and sub appearances, so the manager can share the bench around
+    # (Player_Match Notes say Started / Sub; where they don't, the manager's plan for that game in Availability does)
+    planned = {}
+    for r in for_club(sheet.get("Availability", []), cid):
+        k = col(r, "Player ID") or pid_of.get(col(r, "Player").lower(), "")
+        if k and col(r, "Role"): planned[(iso(col(r, "Match date")), k)] = col(r, "Role").lower()
+    starts = {}
+    for r in pm:
+        if not yes(col(r, "Played")): continue
+        k = pid_of.get(col(r, "Player").lower())
+        if not k: continue
+        t = starts.setdefault(k, [0, 0])
+        note = col(r, "Notes").lower() or planned.get((iso(col(r, "Match date")), k), "")
+        t[1 if "sub" in note else 0] += 1
+
     squad = []
     if nxt:
         for r in for_club(sheet.get("Availability", []), cid):
@@ -174,9 +210,12 @@ def master(sheet, cfg, today, conf):
             "goals": tally("Goals"), "assists": tally("Assists"), "appearances": appearances, "allTimeApps": all_time,
             "records": records, "fines": fines, "grounds": grounds, "features": conf["features"], "tier": conf["tier"],
             # who's who: the squad list players pick their own name from (so alerts reach the right phone)
-            "people": sorted(({"id": col(p, "Player ID"), "name": col(p, "Name in app")} for p in active if col(p, "Player ID")),
+            "people": sorted(({"id": col(p, "Player ID"), "name": col(p, "Name in app"),
+                               **({"pos": pos_of(col(p, "Position"))} if pos_of(col(p, "Position")) else {}),
+                               **({"pos2": pos_of(col(p, "Second position"))} if pos_of(col(p, "Second position")) else {})}
+                              for p in active if col(p, "Player ID")),
                              key=lambda x: (x["name"].split()[-1].lower(), x["name"].lower())),
-            "staff": conf.get("staff", [])}
+            "staff": conf.get("staff", []), "avail": avail, "plan": plan, "starts": starts}
     if announcement: data["announcement"] = announcement
     return data
 
