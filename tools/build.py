@@ -7,7 +7,7 @@ sheet.json is the sheet's tabs as saved by the sync (see tools/sheet.py). Output
 Deploy with:  cd deploy/.build && npx wrangler deploy --config wrangler.toml
 """
 import argparse, base64, colorsys, hashlib, json, os, re, shutil, sys
-from datetime import date
+from datetime import datetime, date
 sys.path.insert(0, os.path.dirname(__file__))
 import sheet as sh, build_data as bd, vault
 
@@ -142,7 +142,12 @@ if __name__ == "__main__":
     a.add_argument("club_dir"); a.add_argument("sheet"); a.add_argument("--today", default=date.today().isoformat())
     a.add_argument("--out", default=os.path.join(ROOT, "deploy", ".build"))
     a.add_argument("--master", help="also save the app data here, for checking (keep it out of the repo)")
+    a.add_argument("--allow-stale", action="store_true", help="build from an export older than 30 minutes (normally refused)")
     args = a.parse_args()
+    # the CRM is the truth: every build starts from a fresh export of every tab, never an old copy
+    age = (datetime.now().timestamp() - os.path.getmtime(args.sheet)) / 60
+    if age > 30 and not args.allow_stale:
+        raise SystemExit(f"{args.sheet} was exported {age:.0f} minutes ago. Re-export every tab from the CRM first (see CLAUDE.md).")
     info, master = build(args.club_dir, args.sheet, args.today, args.out)
     if args.master: json.dump(master, open(args.master, "w"), indent=2, ensure_ascii=False)
     print(json.dumps(info, indent=2))
