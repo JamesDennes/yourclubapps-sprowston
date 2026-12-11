@@ -2940,7 +2940,8 @@ if ('serviceWorker' in navigator) {
     try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {}
     // the count the alerts worker keeps (plus the one it used to keep under its own folder)
     try { if (window.caches) caches.open('{{SLUG}}-badge').then(c => Promise.all(['/badge-count', '/push/onesignal/count'].map(k => c.delete(k)))).catch(() => {}); } catch (e) {}
-    // alerts are left in the phone's notifications: opening the app no longer clears them, so nothing vanishes unseen
+    // and clear {{CLUB}}'s alerts from the phone's notifications, since they've now been seen (the badge counts what's left there)
+    try { navigator.serviceWorker.getRegistration('/push/onesignal/').then(r => r && r.getNotifications()).then(ns => (ns || []).forEach(n => n.close())).catch(() => {}); } catch (e) {}
   };
   clear();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) clear(); });
