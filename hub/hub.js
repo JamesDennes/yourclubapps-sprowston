@@ -295,6 +295,13 @@ export async function hub(req, env, ctx) {
       return reply({ error: 'Too many wrong passwords. Try again in 30 minutes.' }, 429, { 'Retry-After': String(LOCK_SECS) });
     const path = new URL(req.url).pathname.replace(/^\/api/, '').replace(/\/+$/, '');
     if (path === '/score') return score(req, env);
+    if (path === '/pushlog' && req.method === 'POST') {   // alerts worker on a phone: "an alert arrived" (last 20 kept, 2 days)
+      const t = (await req.text()).slice(0, 1500);
+      const log = (await env.SCORES.get('pushlog', 'json')) || [];
+      log.unshift({ at: new Date().toISOString(), ip: env.IP, ua: (req.headers.get('User-Agent') || '').slice(0, 120), body: t });
+      await env.SCORES.put('pushlog', JSON.stringify(log.slice(0, 20)), { expirationTtl: 2 * 86400 });
+      return reply({ ok: true });
+    }
     if ((path === '/result' && ['POST', 'DELETE'].includes(req.method)) || (path === '/results' && req.method === 'POST')) return result(req, env);
     if (path === '/test' && req.method === 'POST') {
       let body;

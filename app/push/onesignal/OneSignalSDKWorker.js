@@ -21,4 +21,14 @@ async function updateBadge() {
   } catch (e) {}
   try { await self.navigator.setAppBadge(Math.max(1, n)); } catch (e) {}
 }
-self.addEventListener('push', e => e.waitUntil(updateBadge()));
+self.addEventListener('push', e => e.waitUntil(Promise.all([updateBadge(), report(e)])));
+// tell the club's server that an alert reached this phone, and whether it was shown: so a lost alert can be traced
+async function report(e) {
+  let data = ''; try { data = e.data ? e.data.text().slice(0, 600) : '(empty)'; } catch (err) { data = 'unreadable: ' + err; }
+  await new Promise(r => setTimeout(r, 3000));
+  let shown = -1; try { shown = (await self.registration.getNotifications()).length; } catch (err) {}
+  try {
+    await fetch('/api/pushlog', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data, shown, perm: (self.Notification && Notification.permission) || '', scope: self.registration.scope }) });
+  } catch (err) {}
+}
