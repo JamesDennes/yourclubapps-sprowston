@@ -1876,8 +1876,11 @@ function renderChase() {
 const ME_KEY = "{{SLUG}}-me", DEVICE_KEY = "{{SLUG}}-device", CHECKIN_KEY = "{{SLUG}}-checkin";
 const DEVICE_URL = HUB_URL ? HUB_URL + "device" : "", DEVICES_URL = HUB_URL ? HUB_URL + "devices" : "", ALERT_URL = HUB_URL ? HUB_URL + "alert" : "";
 const people = () => (DATA && (DATA.people || (DATA.site && DATA.site.people))) || [];
-const NAMED_ROLES = ["players", "manager"];
-function getMe() { try { return JSON.parse(localStorage.getItem(ME_KEY) || "null"); } catch (e) { return null; } }
+const NAMED_ROLES = ["players"];   // only players say who they are (the manager and supporters don't play)
+function getMe() {   // a name only means something on a player login: on any other login this phone is nobody in particular
+  if (DATA && !NAMED_ROLES.includes(DATA.role)) return null;
+  try { return JSON.parse(localStorage.getItem(ME_KEY) || "null"); } catch (e) { return null; }
+}
 function setMe(me) { try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) {} }
 function deviceId() {
   let id = ""; try { id = localStorage.getItem(DEVICE_KEY) || ""; } catch (e) {}
@@ -2415,7 +2418,7 @@ function mgrResult(el) {
 /* players: "can you play?" for the next four games, on the Fixtures tab */
 function renderCanPlay() {
   const box = $("#canPlay"); if (!box) return;
-  if (!DATA || !["players", "manager"].includes(DATA.role) || !HAS("availability") || !AVAIL_URL) { box.innerHTML = ""; return; }
+  if (!DATA || DATA.role !== "players" || !HAS("availability") || !AVAIL_URL) { box.innerHTML = ""; return; }
   const games = nextGames(), me = getMe();
   if (!games.length) { box.innerHTML = ""; return; }
   if (!me || !me.id) {
