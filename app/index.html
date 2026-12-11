@@ -577,6 +577,14 @@
   .gbox .display { font-size: 24px; line-height: 1.1; }
   .gbox .caps { font-size: 9px; color: inherit; line-height: 1.3; overflow-wrap: anywhere; }
   .gbox.done { background: var(--ink); color: var(--paper); }
+  .gbox .gin { color: var(--navy); font-weight: 700; }
+  .gbox.done .gin { color: inherit; }
+  .av-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .av-list li { padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .av-list .picked { font-size: 9px; color: var(--navy); margin-left: 4px; }
+  .av-list .note { font-size: 14px; color: var(--muted); margin-left: 4px; }
+  .av-silent { margin-top: 12px; }
+  .av-silent summary { cursor: pointer; font-size: 11px; min-height: 32px; display: flex; align-items: center; }
   .gbox.todo { border-style: dashed; }
   .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 12px; border: 2px solid var(--ink); }
   .seg button { appearance: none; min-height: 42px; padding: 0 2px; border: 0; background: transparent; color: var(--ink); font-size: 13px; letter-spacing: .05em; cursor: pointer; }
@@ -2120,6 +2128,8 @@ function mgrGo(view, arg = "") {
   mgrView = view; mgrArg = arg;
   renderManager();
   window.scrollTo(0, 0);
+  if (Date.now() - HUBP_AT > 15000 && ["home", "plan", "game", "players"].includes(view))
+    loadPlanning(true).then(j => { if (j && mgrView === view && mgrArg === arg) { const y = window.scrollY; renderManager(); window.scrollTo(0, y); } });
 }
 function backLink(to = "home", label = "Manager") {
   return `<button type="button" class="back caps linkish" data-back="${to}">${BACK_SVG}${esc(label)}</button>`;
@@ -2140,8 +2150,9 @@ function mgrHome(el) {
   const box = g => {
     const p = planOf(g.date), n = countRoles(p), d = parseDate(g.date);
     const state = p.confirmed ? "Confirmed" : n.s + n.b ? `${n.s} + ${n.b}` : "Not started";
+    const ins = squadPeople().filter(x => (availOf(g.date, x.id) || {}).a === "Y").length;
     const cls = p.confirmed ? "gbox done" : n.s + n.b ? "gbox" : "gbox todo";
-    return `<button type="button" class="${cls}" data-go="game" data-arg="${g.date}"><span class="display">${d ? d.getDate() : ""}</span><span class="caps">${esc(fmt(g.date, { month: "short" }))} · ${esc(g.opponent)}</span><span class="caps">${state}</span></button>`;
+    return `<button type="button" class="${cls}" data-go="game" data-arg="${g.date}"><span class="display">${d ? d.getDate() : ""}</span><span class="caps">${esc(fmt(g.date, { month: "short" }))} · ${esc(g.opponent)}</span><span class="caps">${state}</span><span class="caps gin">${ins} in</span></button>`;
   };
   const silent = m ? squadPeople().filter(p => !availOf(m.date, p.id)).length : 0;
   el.innerHTML = `
@@ -2204,7 +2215,7 @@ function mgrPlanner(el) {
     <div class="pl-key"><span><b>S</b> start</span><span><b class="accent">SUB</b> on the bench</span><span>– available</span><span>M? maybe</span><span>? no reply</span><span>✕ can't</span></div>
     <p class="mg-note" id="mgrSave">${HUBP ? "Changes save as you go." : "Loading the latest…"}</p>`
     : emptyLine("No games coming up.")}
-    <p class="mg-note">Tap a date for that game's squad, captain and keeper, and to send it.</p>`;
+    <p class="mg-note">Tap a date for that game's squad, who can play, captain and keeper, and to send it.${unset.length && plannerPos !== "NONE" ? ` ${unset.length} player${unset.length === 1 ? " has" : "s have"} no position yet: they're under NOT SET.` : ""}</p>`;
   el.querySelectorAll("[data-pos]").forEach(b => b.addEventListener("click", () => { plannerPos = b.dataset.pos; renderManager(); }));
   el.querySelectorAll("[data-cell]").forEach(b => b.addEventListener("click", () => {
     const [date, pid] = b.dataset.cell.split("|");
@@ -2241,7 +2252,12 @@ function mgrGame(el) {
   const chip = p => `<span class="chip">${shortName(p.name)}${[p.id === plan.c ? "C" : "", p.id === plan.gk ? "GK" : "", plan.roles[p.id] === "B" && p.pos ? p.pos : ""].filter(Boolean).map(t => `<span class="display ctag">${t}</span>`).join("")}</span>`;
   const groups = [...POSITIONS.map(([k, , w]) => [w, picked("S").filter(p => p.pos === k)]), ["Position not set", picked("S").filter(p => !p.pos)]].filter(x => x[1].length);
   const opts = sel => `<option value="">None</option>` + [...picked("S"), ...picked("B")].map(p => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(cleanName(p.name))}</option>`).join("");
-  const free = all.filter(p => !plan.roles[p.id] && availOf(g.date, p.id) && availOf(g.date, p.id).a !== "N");
+  const said = k => all.filter(p => (availOf(g.date, p.id) || {}).a === k);
+  const who = list => list.map(p => `<li>${shortName(p.name)}${plan.roles[p.id] ? ` <span class="caps picked">${plan.roles[p.id] === "S" ? "start" : "sub"}</span>` : ""}${(availOf(g.date, p.id) || {}).note ? ` <span class="serif note">${esc(availOf(g.date, p.id).note)}</span>` : ""}</li>`).join("");
+  const silent = all.filter(p => !availOf(g.date, p.id));
+  const availHtml = `${sectionHead("Who can play")}
+    ${[["Y", "In"], ["M", "Maybe"], ["N", "Can't"]].map(([k, w]) => `<div class="caps gm-group">${w} (${said(k).length})</div>${said(k).length ? `<ul class="av-list">${who(said(k))}</ul>` : `<p class="mg-note" style="margin-top:0">Nobody yet.</p>`}`).join("")}
+    <details class="av-silent"><summary class="caps">No reply yet (${silent.length})</summary><p class="mg-note">${silent.map(p => esc(cleanName(p.name))).join(", ")}</p></details>`;
   el.innerHTML = `
     ${backLink("plan", "Plan the squad")}
     <h2 class="panel-title display" style="font-size:36px">${esc(gameTitle(g))}</h2>
@@ -2250,7 +2266,8 @@ function mgrGame(el) {
     ${groups.map(([w, ps]) => `<div class="caps gm-group">${esc(w)}</div><div class="chips">${ps.map(chip).join("")}</div>`).join("") || emptyLine("Nobody starting yet.")}
     ${sectionHead("Subs")}
     <div class="chips">${picked("B").map(chip).join("")}${n.b < MAX_SUBS ? `<span class="chip empty-chip">${n.b ? "+ sub (optional)" : "No subs yet (optional)"}</span>` : ""}</div>
-    <p class="mg-note">Change who starts and who's on the bench on the planner.${free.length ? ` Available and not picked: ${free.map(p => esc(cleanName(p.name))).join(", ")}.` : ""}</p>
+    <p class="mg-note">Change who starts and who's on the bench on the planner.</p>
+    ${availHtml}
     <div class="roles">
       <div><label class="caps" for="gmC">Captain</label><div class="select-wrap"><select id="gmC">${opts(plan.c)}</select></div></div>
       <div><label class="caps" for="gmGK">Goalkeeper</label><div class="select-wrap"><select id="gmGK">${opts(plan.gk)}</select></div></div>
