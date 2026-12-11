@@ -2949,14 +2949,15 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
   // count each phone once while its alerts are on, for the admin Visits tab (James's phone included)
   const COUNTED_KEY = '{{SLUG}}-alerts-counted';
   const countAlways = (path, title) => { const was = window.__ycaAdmin; window.__ycaAdmin = false; track(path, title, true); window.__ycaAdmin = was; };
-  // the phone is linked to the player's ID (OneSignal "external id"), so an alert to a player reaches every phone they've turned alerts on
-  const LOGIN_KEY = '{{SLUG}}-alerts-as';
+  // the phone carries the player's ID as a OneSignal tag, the way Ludham's app does it. (OneSignal's login() was
+  // used before; on iPhones it moved the subscription to a new user and left it with no delivery address.)
+  const TAG_KEY = '{{SLUG}}-alerts-pid';
   function syncAlerts() {
     ALERTS_STATE = { on: isOn(), osId: (OS && OS.User.PushSubscription.id) || '', why: isOn() ? '' : whyNot(), known: true };
     const me = getMe(), want = (me && me.id) || '';
-    let was = ''; try { was = localStorage.getItem(LOGIN_KEY) || ''; } catch (e) {}
-    if (OS && want !== was) {
-      (want ? OS.login(want) : OS.logout()).then(() => { try { localStorage.setItem(LOGIN_KEY, want); } catch (e) {} }).catch(() => {});
+    let was = null; try { was = localStorage.getItem(TAG_KEY); } catch (e) {}
+    if (OS && isOn() && want !== was) {
+      try { want ? OS.User.addTags({ pid: want }) : OS.User.removeTag('pid'); localStorage.setItem(TAG_KEY, want); } catch (e) {}
     }
     checkIn();
   }

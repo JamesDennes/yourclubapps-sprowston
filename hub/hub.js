@@ -246,8 +246,7 @@ async function alert(body, env) {
   const dayKey = 'alerts:' + new Date().toISOString().slice(0, 10);
   const sentToday = Number(await env.SCORES.get(dayKey)) || 0;
   if (sentToday >= ALERTS_A_DAY) return reply({ error: `that's the ${ALERTS_A_DAY} alerts for today used up` }, 429);
-  // aim at the exact phones: each phone told us its OneSignal subscription when it checked in.
-  // Fall back to the player IDs the phones were linked to, for any chosen player with no phone on record.
+  // the phones we know of, for the count shown to the manager (the alert itself goes by tag, below)
   const keys = [];
   let cursor;
   do {
@@ -258,9 +257,9 @@ async function alert(body, env) {
   const subs = [...new Set(devs.map(d => d.osId))];
   const noPhone = pids.filter(p => !devs.some(d => d.pid === p));
   const msg = { headings: { en: CLUB.appName }, contents: { en: message }, url: SITE, name: 'manager-alert' };
-  const results = [];
-  if (subs.length) results.push(await push(env, { ...msg, include_subscription_ids: subs }));
-  if (noPhone.length) results.push(await push(env, { ...msg, include_aliases: { external_id: noPhone } }));
+  // aim by the player-ID tag each phone carries (as Ludham's app does): reaches every subscribed phone of those players
+  const filters = pids.flatMap((p, i) => [...(i ? [{ operator: 'OR' }] : []), { field: 'tag', key: 'pid', relation: '=', value: p }]);
+  const results = [await push(env, { ...msg, filters })];
   const ok = results.some(j => j.id);
   // keep OneSignal's answer for the last alert, so a failed delivery can be looked into
   await env.SCORES.put('alert:last', JSON.stringify({ at: new Date().toISOString(), pids, subs: subs.length, noPhone, results }), { expirationTtl: 30 * 86400 });
