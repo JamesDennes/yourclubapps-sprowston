@@ -1179,6 +1179,7 @@ const STATS = {
   allTimeApps: { label: "All-time appearances", sub: "Current squad, every season for {{CLUB}}" },
   team:        { label: "Team stats", sub: "Season {{SEASON}}, all completed games", team: true },
   involve:     { label: "Goal involvements", sub: "Goals plus assists, season {{SEASON}}", calc: () => involvements() },
+  goalsPerGame: { label: "Goals per game", sub: "Goals per game played, 5 or more games", calc: () => goalsPerGame(), fmt: v => v.toFixed(2) },
   perGame:     { label: "Involvements per game", sub: "Goals plus assists per game, 5 or more games", calc: () => perGame(), fmt: v => v.toFixed(2) },
   winRate:     { label: "Win rate when playing", sub: "Games won with them in the side, 5 or more games", calc: () => winRates(), fmt: v => v + "%" },
   keeperCs:    { label: "Keeper clean sheets", sub: "Season {{SEASON}}, games in goal without conceding", calc: () => keeperCleanSheets() },
@@ -1191,6 +1192,11 @@ const outcome = r => { const [a, b] = r.score.split("-").map(Number); return a >
 function involvements() {
   const t = {};
   [DATA.goals, DATA.assists].forEach(o => Object.entries(o || {}).forEach(([n, v]) => { t[n] = (t[n] || 0) + (Number(v) || 0); }));
+  return t;
+}
+function goalsPerGame() {
+  const t = {};
+  Object.entries(DATA.appearances || {}).forEach(([n, a]) => { const g = Number((DATA.goals || {})[n]) || 0; if (a >= 5 && g) t[n] = Math.round(g / a * 100) / 100; });
   return t;
 }
 function perGame() {
@@ -1260,13 +1266,25 @@ function awardTally(key) {
   });
   return t;
 }
+/* a stat only goes in the picker once there's something behind it, so nobody opens a list of zeros;
+   each one appears by itself as soon as the sheet has the data (assists, awards, GK tags, past seasons' apps) */
+function statHasData(k) {
+  const any = o => Object.values(o || {}).some(v => Number(v) > 0);
+  try {
+    if (["goals", "appearances", "team"].includes(k)) return true;
+    if (["assists", "involve", "perGame"].includes(k)) return any(DATA.assists);
+    if (k === "motm" || k === "supporters") return any(awardTally(k));
+    if (k === "allTimeApps") return Object.entries(DATA.allTimeApps || {}).some(([n, a]) => Number(a) !== Number((DATA.appearances || {})[n] || 0));
+    return STATS[k] && STATS[k].calc ? any(STATS[k].calc()) : true;
+  } catch (e) { return false; }
+}
 function renderStatsShell() {
   $("#stats").innerHTML = `
     <h2 class="panel-title display">Player Stats</h2>
     <p class="panel-sub serif" id="statSub">Season {{SEASON}}, all competitions</p>
     <div class="picker">
       <label for="statPick" class="caps">Show</label>
-      <div class="select-wrap"><select id="statPick">${["goals", "assists", "involve", "perGame", "hatTricks", "motm", "supporters", "appearances", "allTimeApps", "milestones", "winRate", "keeperCs", "team"].filter(k => HAS("advancedStats") || BASIC_STATS.includes(k)).map(k => `<option value="${k}">${STATS[k].label}</option>`).join("")}</select></div>
+      <div class="select-wrap"><select id="statPick">${["goals", "goalsPerGame", "assists", "involve", "perGame", "hatTricks", "motm", "supporters", "appearances", "allTimeApps", "milestones", "winRate", "keeperCs", "team"].filter(k => (HAS("advancedStats") || BASIC_STATS.includes(k)) && statHasData(k)).map(k => `<option value="${k}">${STATS[k].label}</option>`).join("")}</select></div>
     </div>
     <div id="statList"></div>`;
   $("#statPick").addEventListener("change", e => renderStatList(e.target.value));
