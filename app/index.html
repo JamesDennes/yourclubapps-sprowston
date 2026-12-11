@@ -1260,13 +1260,25 @@ function awardTally(key) {
   });
   return t;
 }
+/* a stat only goes in the picker once there's something behind it, so nobody opens a list of zeros;
+   each one appears by itself as soon as the sheet has the data (assists, awards, GK tags, past seasons' apps) */
+function statHasData(k) {
+  const any = o => Object.values(o || {}).some(v => Number(v) > 0);
+  try {
+    if (["goals", "appearances", "team"].includes(k)) return true;
+    if (["assists", "involve", "perGame"].includes(k)) return any(DATA.assists);
+    if (k === "motm" || k === "supporters") return any(awardTally(k));
+    if (k === "allTimeApps") return Object.entries(DATA.allTimeApps || {}).some(([n, a]) => Number(a) !== Number((DATA.appearances || {})[n] || 0));
+    return STATS[k] && STATS[k].calc ? any(STATS[k].calc()) : true;
+  } catch (e) { return false; }
+}
 function renderStatsShell() {
   $("#stats").innerHTML = `
     <h2 class="panel-title display">Player Stats</h2>
     <p class="panel-sub serif" id="statSub">Season {{SEASON}}, all competitions</p>
     <div class="picker">
       <label for="statPick" class="caps">Show</label>
-      <div class="select-wrap"><select id="statPick">${["goals", "assists", "involve", "perGame", "hatTricks", "motm", "supporters", "appearances", "allTimeApps", "milestones", "winRate", "keeperCs", "team"].filter(k => HAS("advancedStats") || BASIC_STATS.includes(k)).map(k => `<option value="${k}">${STATS[k].label}</option>`).join("")}</select></div>
+      <div class="select-wrap"><select id="statPick">${["goals", "assists", "involve", "perGame", "hatTricks", "motm", "supporters", "appearances", "allTimeApps", "milestones", "winRate", "keeperCs", "team"].filter(k => (HAS("advancedStats") || BASIC_STATS.includes(k)) && statHasData(k)).map(k => `<option value="${k}">${STATS[k].label}</option>`).join("")}</select></div>
     </div>
     <div id="statList"></div>`;
   $("#statPick").addEventListener("change", e => renderStatList(e.target.value));
