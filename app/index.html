@@ -2507,6 +2507,14 @@ function chip(x, text, px, y, h, fill, color, align = "left", size) {
   x.fillStyle = fill; x.fillRect(left, y, w, h); x.fillStyle = color; x.textAlign = "center"; x.fillText(text, left + w / 2, y + h * .76); x.textAlign = "left";
   return w;
 }
+function stampBox(x, text, cx, cy, size, angle, color) {
+  x.save(); x.translate(cx, cy); x.rotate(angle * Math.PI / 180);
+  x.font = F.anton(size); const w = x.measureText(text).width + size * .9, h = size * 1.35;
+  x.strokeStyle = color; x.lineWidth = size * .08; x.strokeRect(-w / 2, -h / 2, w, h);
+  x.lineWidth = size * .03; x.strokeRect(-w / 2 + size * .12, -h / 2 + size * .12, w - size * .24, h - size * .24);
+  x.fillStyle = color; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 0, size * .04);
+  x.restore();
+}
 const isUs = n => String(n || "").toLowerCase().startsWith(CLUB.toLowerCase());
 const crestImg = () => $(".mast-row img");
 function drawCrest(x, cx, cy, r, alpha = 1) {
@@ -2569,24 +2577,42 @@ function faceOff(x, home, away, y, mid, big) {
 }
 
 const gfx = {
-  matchday() {
+  matchday() {   // laid out like the app's Match tab: the teams with "versus", the home/away stamp, then the facts
     const m = DATA.nextMatch || {}; if (!m.opponent) return null;
     const away = isAway(m.homeAway), home = away ? m.opponent : CLUB, them = away ? CLUB : m.opponent;
-    const p = poster(m.date === todayIso() ? "MATCHDAY" : "NEXT MATCH", m.date ? fmt(m.date, { weekday: "long", day: "numeric", month: "long" }) : "");
-    const { x } = p; let y = middle(p, p.story ? 760 : 620);
-    faceOff(x, home, them, y, "V");
-    y += 190;
-    if (m.homeAway) { chip(x, away ? "AWAY" : "HOME", GW / 2, y, 52, G.paper, G.bg, "center", 34); }
-    y += 110; hline(x, y, 3, G.acc);
-    label(x, "KICK-OFF", GM, y + 58);
-    x.font = F.anton(104); x.fillStyle = G.paper; x.fillText(m.kickOff ? fmtTime(m.kickOff).toUpperCase() : "TBC", GM - 2, y + 170);
-    x.fillStyle = G.faint; x.fillRect(470, y + 30, 2, 150);
-    label(x, "VENUE", 510, y + 58);
-    x.font = F.inter(700, 36); x.fillStyle = G.paper;
-    const v = wrap(x, m.ground || "TBC", GW - GM - 510).slice(0, 2); v.forEach((l, i) => x.fillText(l, 510, y + 110 + i * 44));
-    if (m.postcode && v.length < 2) { x.font = F.inter(500, 28); x.fillStyle = G.dim; x.fillText(m.postcode, 510, y + 154); }
-    y += 210;
-    if (p.story) { hline(x, y, 3, G.acc); x.font = F.serif(44); x.fillStyle = G.paper; x.textAlign = "center"; x.fillText("Come down and get behind the lads", GW / 2, y + 100); x.textAlign = "left"; }
+    const p = poster(m.date === todayIso() ? "MATCHDAY" : "NEXT MATCH", m.date ? fmt(m.date, { weekday: "long", day: "numeric", month: "long" }) : ""), { x } = p;
+    const big = p.story ? 160 : 140;
+    let y = middle(p, big * 2 + 80 + 200 + 150 + (p.story ? 40 : 0));
+    // the stamp, top right, as on the app
+    if (m.homeAway) { x.save(); x.translate(GW - GM - 96, y + 70); x.rotate(12 * Math.PI / 180); x.strokeStyle = G.acc; x.lineWidth = 7;
+      x.beginPath(); x.arc(0, 0, 92, 0, Math.PI * 2); x.stroke(); x.lineWidth = 2.5; x.beginPath(); x.arc(0, 0, 79, 0, Math.PI * 2); x.stroke();
+      x.font = F.anton(46); x.fillStyle = G.acc; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(away ? "AWAY" : "HOME", 0, 2); x.restore(); }
+    [[home, GW - GM * 2 - 230], [them, GW - GM * 2]].forEach(([n, w], i) => {
+      const sz = fit(x, n.toUpperCase(), F.anton, big, w, 60); x.fillStyle = isUs(n) ? G.hi : G.paper; x.fillText(n.toUpperCase(), GM - 4, y + sz * .9);
+      y += sz * .98;
+      if (!i) { x.font = F.serif(56); x.fillStyle = G.paper; x.fillText("versus", GM, y + 54); y += 80; }
+    });
+    y += 40; hline(x, y, 4, G.paper);
+    // kick-off | league positions
+    const us = tablePos(CLUB), op = tablePos(m.opponent);
+    label(x, "KICK-OFF", GM, y + 52);
+    x.font = F.anton(100); x.fillStyle = G.paper; x.fillText(m.kickOff ? fmtTime(m.kickOff) : "TBC", GM - 2, y + 164);
+    x.fillStyle = G.faint; x.fillRect(GW / 2 - 10, y + 24, 2, 150);
+    if (us && op) {
+      label(x, "LEAGUE POSITIONS", GW / 2 + 24, y + 52);
+      fit(x, away ? `${ordinal(op)} v ${ordinal(us)}` : `${ordinal(us)} v ${ordinal(op)}`, F.anton, 84, GW / 2 - GM - 30, 40); x.fillStyle = G.paper;
+      x.fillText(away ? `${ordinal(op)} v ${ordinal(us)}` : `${ordinal(us)} v ${ordinal(op)}`, GW / 2 + 24, y + 160);
+    } else {
+      label(x, "HOME OR AWAY", GW / 2 + 24, y + 52); x.font = F.anton(84); x.fillStyle = G.paper; x.fillText(haWord(m.homeAway).toUpperCase() || "TBC", GW / 2 + 24, y + 160);
+    }
+    y += 196; hline(x, y, 2, G.paper);
+    label(x, "VENUE", GM, y + 52);
+    x.font = F.inter(600, 40); x.fillStyle = G.paper;
+    const v = wrap(x, m.ground || "TBC", GW - GM * 2).slice(0, 2); v.forEach((l, i) => x.fillText(l, GM, y + 104 + i * 48));
+    y += 104 + (v.length - 1) * 48;
+    if (m.postcode) { x.font = F.inter(500, 30); x.fillStyle = G.dim; x.fillText(m.postcode, GM, y + 44); y += 44; }
+    y += 34; hline(x, y, 2, G.paper);
+    if (p.story) { x.font = F.serif(46); x.fillStyle = G.paper; x.fillText("Come down and get behind the lads.", GM, y + 96); }
     return p.c;
   },
   squad() {   // team news: the starting eleven by position, then the bench (from the manager's plan), else the squad list
@@ -2672,39 +2698,65 @@ const gfx = {
     }
     return p.c;
   },
-  report() {
+  report() {   // laid out like the app's match page: the stamp, both scores, the two awards, the report, goals and assists
     const f = lastResult(); if (!f) return null;
     const rep = f.report || {}, s = scoreOf(f.score) || scoreOf(rep.scoreAt), away = isAway(f.homeAway);
-    const status = scoreOf(f.score) ? "" : /^\s*a\s*[-–]\s*a\s*$/i.test(f.score || "") ? "ABANDONED" : /^\s*p\s*[-–]\s*p\s*$/i.test(f.score || "") ? "POSTPONED" : "";
+    const word = scoreOf(f.score) ? (s[0] > s[1] ? "WON" : s[0] < s[1] ? "LOST" : "DRAW")
+      : /^\s*a\s*[-–]\s*a\s*$/i.test(f.score || "") ? "ABANDONED" : /^\s*p\s*[-–]\s*p\s*$/i.test(f.score || "") ? "POSTPONED" : "";
     const p = poster("MATCH REPORT", fmt(f.date, { weekday: "long", day: "numeric", month: "long" }) + (f.homeAway ? ` · ${haWord(f.homeAway)}` : "")), { x } = p;
-    const text0 = rep.writeup || rep.summary || "";
-    let y = text0 ? p.top : middle(p, 380);
-    // the score on one line, in a panel
-    x.fillStyle = G.panel; x.fillRect(GM, y, GW - GM * 2, 150);
-    const home = away ? f.opponent : CLUB, them2 = away ? CLUB : f.opponent;
-    const sc = s ? `${away ? s[1] : s[0]}–${away ? s[0] : s[1]}` : "v";
-    x.font = F.anton(96); const scW = x.measureText(sc).width;
-    x.textAlign = "center"; x.fillStyle = G.paper; x.fillText(sc, GW / 2, y + 112);
-    [[home, GM + 28, "left"], [them2, GW - GM - 28, "right"]].forEach(([n, px, al]) => {
-      fit(x, n.toUpperCase(), F.anton, 52, (GW - GM * 2 - scW) / 2 - 60, 26); x.fillStyle = isUs(n) ? G.hi : G.paper; x.textAlign = al; x.fillText(n.toUpperCase(), px, y + 96); });
-    x.textAlign = "left";
-    if (status) chip(x, status, GW / 2, y + 160, 50, G.red, "#FFFFFF", "center", 32);
-    y += status ? 260 : 220;
-    const text = rep.writeup || rep.summary || "";
-    const max = p.story ? 16 : 9;
-    if (text) {
-      x.font = F.serif(p.story ? 40 : 38); x.fillStyle = G.paper;
+    if (word) stampBox(x, word, GW - GM - 130, p.top - (p.story ? 90 : 64) - 34, word.length > 5 ? 44 : 54, -8, word === "WON" ? G.acc : word === "DRAW" ? G.paper : G.red);
+    let y = p.top - 10;
+    // the score: one row per team, name left, goals right
+    const nameS = p.story ? 96 : 80, goalS = p.story ? 150 : 124, rowH = p.story ? 160 : 132;
+    hline(x, y, 4, G.paper);
+    (away ? [[f.opponent, s && s[1]], [CLUB, s && s[0]]] : [[CLUB, s && s[0]], [f.opponent, s && s[1]]]).forEach(([n, g]) => {
+      fit(x, n.toUpperCase(), F.anton, nameS, GW - GM * 2 - 180, 40); x.fillStyle = isUs(n) ? G.hi : G.paper; x.fillText(n.toUpperCase(), GM, y + rowH * .72);
+      x.font = F.anton(goalS); x.fillStyle = isUs(n) ? G.hi : G.paper; x.textAlign = "right"; x.fillText(g == null ? "–" : String(g), GW - GM, y + rowH * .86); x.textAlign = "left";
+      y += rowH; hline(x, y, 2, G.faint);
+    });
+    // the two awards, as the app shows them: Man of the Match filled, Supporters' Player outlined
+    y += 34;
+    const bw = (GW - GM * 2 - 24) / 2, bh = p.story ? 200 : 170;
+    const trophy = new Path2D("M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3");
+    const heart = new Path2D("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
+    [["MAN OF THE MATCH", rep.motm, trophy, true], ["SUPPORTERS' PLAYER", rep.supporters, heart, false]].forEach(([lab, who, icon, filled], i) => {
+      const bx = GM + i * (bw + 24);
+      if (filled) { x.fillStyle = G.paper; x.fillRect(bx, y, bw, bh); } else { x.strokeStyle = G.paper; x.lineWidth = 4; x.strokeRect(bx + 2, y + 2, bw - 4, bh - 4); }
+      x.save(); x.translate(bx + bw / 2 - 22, y + 20); x.scale(44 / 24, 44 / 24); x.strokeStyle = G.acc; x.lineWidth = 2.2; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(icon); x.restore();
+      label(x, lab, bx + bw / 2, y + 98, filled ? "{{C_ACCENT_TEXT}}" : G.dim, "center", 19);
+      if (who) { fit(x, cleanName(who).toUpperCase(), F.anton, 48, bw - 40, 26); x.fillStyle = filled ? G.bg : G.paper; x.textAlign = "center"; x.fillText(cleanName(who).toUpperCase(), bx + bw / 2, y + bh - 26); }
+      else { x.font = F.serif(34); x.fillStyle = filled ? "{{C_ACCENT_TEXT}}" : G.dim; x.textAlign = "center"; x.fillText("To be confirmed", bx + bw / 2, y + bh - 28); }
+      x.textAlign = "left";
+    });
+    y += bh + 30;
+    // goals and assists side by side (the app lists them under the report; here they come first so they always fit)
+    const goals = listOf(rep.goals), assists = listOf(rep.assists), colW = (GW - GM * 2) / 2 - 24;
+    const head = (t, px, yy) => { x.font = F.anton(40); x.fillStyle = G.paper; const w = spaced(x, t, px, yy, 2); return w; };
+    head("GOALS", GM, y + 46); head("ASSISTS", GW / 2 + 12, y + 46);
+    hline(x, y + 62, 2, G.paper, GM, GM + colW); hline(x, y + 62, 2, G.paper, GW / 2 + 12, GW - GM);
+    const items = (list, px) => { if (!list.length) { x.font = F.serif(32); x.fillStyle = G.dim; x.fillText("Not recorded yet", px, y + 110); return 1; }
+      const n = Math.min(list.length, p.story ? 5 : 3);
+      list.slice(0, n).forEach((l, i) => { const parts = l.split(" "), last = parts.pop(); x.font = F.inter(500, 32); x.fillStyle = G.paper; const fw = parts.length ? x.measureText(parts.join(" ") + " ").width : 0;
+        if (parts.length) x.fillText(parts.join(" ") + " ", px, y + 110 + i * 46); x.font = F.inter(800, 32); x.fillText(clip(x, last, colW - fw), px + fw, y + 110 + i * 46); });
+      if (list.length > n) { x.font = F.inter(500, 26); x.fillStyle = G.dim; x.fillText(`and ${list.length - n} more`, px, y + 110 + n * 46); return n + 1; }
+      return n; };
+    const used = Math.max(items(goals, GM), items(assists, GW / 2 + 12));
+    y += 110 + used * 46;
+    // the report itself, as much as there's room for
+    const room = p.bottom - y - (p.story ? 150 : 40);
+    if (room > 110) {
+      const hw = head("MATCH REPORT", GM, y + 46); hline(x, y + 32, 2, G.paper, GM + hw + 24, GW - GM);
+      const text = rep.writeup || rep.summary || "Match report to follow.";
+      x.font = F.serif(36); x.fillStyle = rep.writeup || rep.summary ? G.paper : G.dim;
       const lines = String(text).split(/\n\s*\n/).flatMap((para, i) => (i ? [""] : []).concat(wrap(x, para.replace(/\s+/g, " "), GW - GM * 2)));
-      lines.slice(0, max).forEach((l, i) => x.fillText(i === max - 1 && lines.length > max ? clip(x, l + " …", GW - GM * 2) : l, GM, y + i * 52));
-      y += Math.min(lines.length, max) * 52 + 20;
+      const max = Math.max(1, Math.floor((room - 80) / 48));
+      lines.slice(0, max).forEach((l, i) => x.fillText(i === max - 1 && lines.length > max ? clip(x, l + " …", GW - GM * 2) : l, GM, y + 104 + i * 48));
+      y += 104 + Math.min(lines.length, max) * 48;
     }
-    const goals = listOf(rep.goals);
-    if (goals.length || rep.motm) {
-      hline(x, y, 3, G.acc); y += 54;
-      if (goals.length) { label(x, "GOALS", GM, y); x.font = F.inter(700, 32); x.fillStyle = G.paper; x.fillText(clip(x, goals.join(", "), GW - GM * 2 - 170), GM + 170, y + 4); y += 56; }
-      if (rep.motm) { label(x, "MOTM", GM, y); x.font = F.inter(700, 32); x.fillStyle = G.hi; x.fillText(clip(x, cleanName(rep.motm), GW - GM * 2 - 170), GM + 170, y + 4); y += 56; }
+    if (p.story && p.bottom - y > 120) {   // the club's thank-you, with the crest, as at the foot of the app's page
+      hline(x, y + 10, 2, G.paper); drawCrest(x, GM + 40, y + 76, 40);
+      x.font = F.serif(34); x.fillStyle = G.paper; wrap(x, "Thank you, as always, for your continued support, home and away.", GW - GM * 2 - 110).slice(0, 2).forEach((l, i) => x.fillText(l, GM + 110, y + 66 + i * 44));
     }
-    if (text && String(text).length > 400) { label(x, "FULL REPORT IN THE APP", GM, p.bottom + 20, G.dim); }
     return p.c;
   },
   form() {   // the latest results, newest first
