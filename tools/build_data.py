@@ -5,6 +5,7 @@ rebuilt from it on every sync, which is how the two always match.
     master(sheet, cfg, today)     -> the app's data (next match, fixtures, results, table, stats, fines, ...)
     passwords(sheet, cfg)         -> {players, supporters, manager, admin}
 """
+import re
 from sheet import col, for_club, iso, hhmm, num, yes
 
 ROLES = ("players", "supporters", "manager", "admin")
@@ -26,20 +27,34 @@ def features(sheet, tier):
     return on
 
 
+# what a Sponsors row's "Where it shows" can say about the social media graphics -> the app's graphic types
+GFX_WORDS = [("matchday", "matchday"), ("next match", "matchday"), ("team news", "squad"), ("squad", "squad"),
+             ("full time", "result"), ("match report", "report"), ("results", "form"), ("fixtures", "fixtures"),
+             ("table", "table"), ("scorers", "scorers"), ("here we go", "herewego"), ("announcement", "herewego")]
+
+def gfx_places(where):
+    """'graphics' -> every graphic (["all"]); else the graphics it names, e.g. 'matchday, full time' -> ["matchday", "result"]."""
+    w = re.sub(r"[-_]", " ", where.lower())
+    on = []
+    for word, t in GFX_WORDS:
+        if word in w and t not in on: on.append(t)
+    return on or (["all"] if "graphic" in w else [])
+
 def settings(sheet, cfg, today):
     c = club_row(sheet, cfg)
     short = col(c, "Short name") or col(c, "Club name")
     club = col(c, "Name in league table") or short
     tier = col(c, "Membership level") or "Pro"
     feats = features(sheet, tier)
-    sponsor, gfx_sponsor = {}, {}
+    sponsor, gfx_sponsors = {}, []
     for s in for_club(sheet.get("Sponsors", []), cfg["id"]):
         end, start = iso(col(s, "End")), iso(col(s, "Start"))
         if (end and end < today) or (start and start > today): continue
         where = col(s, "Where it shows").lower()
         row = {"name": col(s, "Sponsor"), "url": col(s, "Website") or col(s, "Logo URL")}
         if "masthead" in where or (not where and not sponsor): sponsor = row   # a graphics-only sponsor stays off the masthead
-        if "graphic" in where: gfx_sponsor = row   # on the social media graphics, in the footer band
+        on = gfx_places(where)
+        if on: gfx_sponsors.append({**row, "on": on})   # on the social media graphics, in the footer band
     master = col(c, "Fines master")
     return {
         "CLUB": club,
@@ -52,7 +67,7 @@ def settings(sheet, cfg, today):
         "C_MAIN": col(c, "Main colour") or "#121212",
         "C_ACCENT": col(c, "Second colour") or "#F47B20",
         "C_ACCENT_TEXT": col(c, "Accent-as-text colour", "Orange-as-text colour") or "#B4500B",
-        "tier": tier, "features": feats, "sponsor": sponsor, "gfxSponsor": gfx_sponsor,
+        "tier": tier, "features": feats, "sponsor": sponsor, "gfxSponsors": gfx_sponsors,
         "finesMaster": {"name": master, "first": master.split()[0]} if master else None,
         "staff": [[role, col(c, role)] for role in ("Manager", "Chairman", "Assistant") if col(c, role)],
     }

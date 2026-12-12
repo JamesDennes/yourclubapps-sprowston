@@ -18,6 +18,9 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 
 def _rgb(h): h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 def _hex(c): return "#" + "".join(f"{round(max(0, min(1, v)) * 255):02X}" for v in c)
+def _slug(name):   # "Bloggs & Sons Ltd" -> "bloggs-sons-ltd": the sponsor's logo file name
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
 def _lum(h):
     f = lambda v: v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4
     r, g, b = map(f, _rgb(h)); return .2126 * r + .7152 * g + .0722 * b
@@ -58,10 +61,10 @@ def build(club_dir, sheet_path, today, out):
         "CREST": data_uri(cfg["crest"]),
         "SPONSOR_LOGO": data_uri(cfg["sponsorLogo"]) if sponsor and cfg.get("sponsorLogo") else "",
         "SPONSOR_NAME": sponsor.get("name", ""), "SPONSOR_URL": sponsor.get("url", ""),
-        # the graphics sponsor's logo: clubs/<club>/<gfxSponsorLogo>, else the masthead logo file
-        "GFX_SPONSOR_NAME": conf["gfxSponsor"].get("name", ""),
-        "GFX_SPONSOR_LOGO": next((data_uri(f) for f in (cfg.get("gfxSponsorLogo"), cfg.get("sponsorLogo"))
-                                  if conf["gfxSponsor"] and have(f)), ""),
+        # the graphics sponsors, each logo bundled: clubs/<club>/sponsors/<name>.png|webp|jpg|svg (none yet: the name shows)
+        "GFX_SPONSORS": json.dumps([{"name": g["name"], "on": g["on"], "logo": next(
+            (data_uri(f) for f in (f"sponsors/{_slug(g['name'])}.{e}" for e in ("png", "webp", "jpg", "jpeg", "svg")) if have(f)), "")}
+            for g in conf["gfxSponsors"]]),
         "VAULT": vault_json,
     })
     fp = vault.fingerprint(master)
