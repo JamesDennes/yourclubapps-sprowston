@@ -45,7 +45,8 @@ def build(club_dir, sheet_path, today, out):
     on_accent = "#121212" if (_lum(accent) + .05) / .05 >= 1.05 / (_lum(accent) + .05) else "#FFFFFF"
     data_uri = lambda f: f"data:image/{os.path.splitext(f)[1][1:]};base64," + base64.b64encode(open(os.path.join(club_dir, f), "rb").read()).decode()
     vault_json = json.dumps(vault.encrypt(master, pw))
-    sponsor = conf["sponsor"]
+    have = lambda f: bool(f) and os.path.exists(os.path.join(club_dir, f))
+    sponsor = conf["sponsor"] if have(cfg.get("sponsorLogo")) else {}   # no logo file yet: no masthead sponsor
     tokens = {k: conf[k] for k in ("CLUB", "APP_NAME", "DISPLAY_NAME", "FULL_NAME_UPPER", "CHEER", "LEAGUE", "DIVISION", "SEASON",
                                      "C_MAIN", "C_ACCENT", "C_ACCENT_TEXT")}
     tokens.update({
@@ -57,6 +58,10 @@ def build(club_dir, sheet_path, today, out):
         "CREST": data_uri(cfg["crest"]),
         "SPONSOR_LOGO": data_uri(cfg["sponsorLogo"]) if sponsor and cfg.get("sponsorLogo") else "",
         "SPONSOR_NAME": sponsor.get("name", ""), "SPONSOR_URL": sponsor.get("url", ""),
+        # the graphics sponsor's logo: clubs/<club>/<gfxSponsorLogo>, else the masthead logo file
+        "GFX_SPONSOR_NAME": conf["gfxSponsor"].get("name", ""),
+        "GFX_SPONSOR_LOGO": next((data_uri(f) for f in (cfg.get("gfxSponsorLogo"), cfg.get("sponsorLogo"))
+                                  if conf["gfxSponsor"] and have(f)), ""),
         "VAULT": vault_json,
     })
     fp = vault.fingerprint(master)

@@ -2521,6 +2521,20 @@ function drawCrest(x, cx, cy, r, alpha = 1) {
   const img = crestImg(); if (!img || !img.complete || !img.naturalWidth) return;
   try { x.save(); x.globalAlpha = alpha; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore(); } catch (e) { x.restore(); }
 }
+// the graphics sponsor: only when the CRM's Sponsors tab has a current row whose "Where it shows" says graphics.
+// Its logo is bundled into the page (so the canvas stays exportable); with no logo file yet, its name is shown instead.
+const GFX_SPONSOR = { name: "{{GFX_SPONSOR_NAME}}", logo: "{{GFX_SPONSOR_LOGO}}" };
+let gfxSponsorImg = null;
+const sponsorLogo = () => {
+  if (!GFX_SPONSOR.logo) return null;
+  if (!gfxSponsorImg) { gfxSponsorImg = new Image(); gfxSponsorImg.src = GFX_SPONSOR.logo; }
+  return gfxSponsorImg.complete && gfxSponsorImg.naturalWidth ? gfxSponsorImg : null;
+};
+function logoBox(x, img, bx, by, h, maxW, pad = 12) {   // a white box holding the logo, scaled to fit
+  const r = img.width / img.height, lh = h - pad * 2, lw = Math.min(maxW - pad * 2, lh * r), w = lw + pad * 2;
+  x.fillStyle = "#FFFFFF"; x.beginPath(); x.roundRect ? x.roundRect(bx, by, w, h, 8) : x.rect(bx, by, w, h); x.fill();
+  x.drawImage(img, bx + pad, by + (h - lw / r) / 2, lw, lw / r); return w;
+}
 const siteHost = () => { try { return new URL(SITE_URL).host.replace(/^www\./, ""); } catch (e) { return ""; } };
 
 // the frame every graphic shares: club masthead, a big title, the cheer and the app's address in the club colour
@@ -2544,12 +2558,24 @@ function poster(title, sub) {
   fit(x, title, F.anton, story ? 170 : 150, GW - GM * 2, 70); x.fillStyle = G.paper; x.fillText(title, GM - 4, ty);
   let y = ty;
   if (sub) { x.font = F.serif(story ? 46 : 42); x.fillStyle = G.hi; x.fillText(clip(x, sub, GW - GM * 2), GM, ty + 78); y = ty + 78; }
-  // footer band: the cheer, and where to follow along
-  const fh = 104, fy = story ? GH - 230 : GH - fh;   // a story keeps the band clear of the reply bar
+  // footer band: the cheer with the app's address under it, and the sponsor (if any) on the right
+  const logo = sponsorLogo(), host = siteHost();
+  const fh = 128, fy = story ? GH - 250 : GH - fh;   // a story keeps the band clear of the reply bar
   x.fillStyle = G.acc; x.fillRect(0, fy, GW, fh);
-  x.fillStyle = G.onAcc; fit(x, "{{CHEER_UPPER}}", F.anton, 48, 560, 28); spaced(x, "{{CHEER_UPPER}}", GM, fy + 70, 3);
-  const host = siteHost(); if (host) { x.font = F.inter(700, 24); x.fillStyle = G.onAcc; x.textAlign = "right"; x.fillText(host, GW - GM, fy + 64); x.textAlign = "left"; }
-  return { c, x, top: sy + (story ? 90 : 64), bottom: fy - (story ? 80 : 48), story };
+  const named = !logo && GFX_SPONSOR.name, leftW = logo || named ? 520 : GW - GM * 2;
+  x.fillStyle = G.onAcc; fit(x, "{{CHEER_UPPER}}", F.anton, 46, leftW, 28); spaced(x, "{{CHEER_UPPER}}", GM, fy + (host ? 62 : 80), 3);
+  if (host) { x.font = F.inter(700, 22); x.fillStyle = G.onAcc; x.fillText(clip(x, host, leftW), GM, fy + 100); }
+  if (logo) {
+    const bh = 84, w = logoBox(x, logo, 0, -999, bh, 300), lx = GW - GM - w;
+    logoBox(x, logo, lx, fy + (fh - bh) / 2, bh, 300);
+    label(x, "SPONSORED BY", lx - 18, fy + fh / 2 + 7, G.onAcc, "right", 16);
+  } else if (named) {
+    label(x, "SPONSORED BY", GW - GM, fy + 44, G.onAcc, "right", 16);
+    const n = GFX_SPONSOR.name.toUpperCase(); fit(x, n, F.anton, 44, 400, 24);
+    x.fillStyle = G.onAcc; x.textAlign = "right"; x.fillText(n, GW - GM, fy + 98); x.textAlign = "left";
+  }
+  const bottom = fy - (story ? 80 : 48);
+  return { c, x, top: sy + (story ? 90 : 64), bottom, story };
 }
 // lay a block of height h in the middle of the space between top and bottom (never above top)
 const middle = (p, h) => Math.max(p.top, p.top + (p.bottom - p.top - h) / 2);
