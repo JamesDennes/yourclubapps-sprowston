@@ -605,6 +605,19 @@
   .seg button { appearance: none; min-height: 42px; padding: 0 2px; border: 0; background: transparent; color: var(--ink); font-size: 13px; letter-spacing: .05em; cursor: pointer; }
   .seg button + button { border-left: 2px solid var(--ink); }
   .seg button.on { background: var(--ink); color: var(--paper); }
+  .adm-seg button { font-size: 10px; letter-spacing: 0; padding-left: 2px; padding-right: 2px; }
+  .vbars { display: flex; align-items: flex-end; gap: 3px; height: 110px; margin-top: 12px; border-bottom: 2px solid var(--ink); }
+  .vbars span { flex: 1; min-height: 2px; background: {{C_ACCENT}}; }
+  .vbars-x { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .fx-adm { border-top: 1px solid rgba(0,0,0,.14); }
+  .fx-adm:last-child { border-bottom: 1px solid rgba(0,0,0,.14); }
+  .fx-adm-head { appearance: none; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+  .fx-adm-head small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; }
+  .fx-adm-head .wait, .fx-adm-head small.wait { color: {{C_ACCENT_TEXT}}; font-weight: 700; }
+  .fx-adm-head > .caps { font-size: 12px; color: {{C_ACCENT_TEXT}}; }
+  .fx-form { padding: 0 0 18px; }
+  .fx-form label.caps { display: block; margin: 14px 0 6px; font-size: 12px; }
+  .fx-form input[type=text], .fx-form input[type=time], .fx-form input[type=password] { width: 100%; min-height: 46px; padding: 0 12px; border: 2px solid var(--ink); background: #fff; font: inherit; font-size: 17px; }
   .pl-grid { display: grid; gap: 4px; align-items: center; margin-top: 12px; }
   .pl-head { appearance: none; display: flex; flex-direction: column; align-items: center; padding: 2px 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
   .pl-head .display { font-size: 16px; line-height: 1.1; }
@@ -1974,7 +1987,8 @@ const sinceText = iso => {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
   return d <= 0 ? "seen today" : d === 1 ? "seen yesterday" : d < 14 ? `seen ${d} days ago` : `seen ${Math.floor(d / 7)} weeks ago`;
 };
-let saPick = [], saFilter = "all";
+let saPick = [], saFilter = "all", saTo = "chosen";
+const SA_TO = { chosen: "CHOSEN", players: "SQUAD", supporters: "SUPPORTERS", everyone: "EVERYONE" };
 async function renderSquadAlerts(el, heading) {
   // fetch a fresh list whenever this screen is opened again (or the app comes back on screen), at most every 15 seconds
   const panel = el.closest("[role=tabpanel]");
@@ -2019,19 +2033,22 @@ async function renderSquadAlerts(el, heading) {
       <div class="tile"><div class="caps">Signed in</div><b>${nIn}<small style="font-size:.5em">/${ppl.length}</small></b></div>
     </div>
     <p class="note">${sup.length ? `Plus ${sup.length === 1 ? "1 supporter's phone" : `${sup.length} supporters' phones`}. ` : ""}${unnamed.length - sup.length > 0 ? `${unnamed.length - sup.length} player phone${unnamed.length - sup.length === 1 ? " hasn't" : "s haven't"} said who they are. ` : ""}iPhones only get alerts once the app is on the home screen.</p>
+    ${canSend ? `
+    ${sectionHead("Send an alert")}
+    <div class="seg adm-seg" id="saTo">${Object.entries(SA_TO).map(([k, v]) => `<button type="button" data-to="${k}">${v}</button>`).join("")}</div>
+    <p class="empty serif" style="margin-top:8px" id="saWho"></p>
+    <div class="pick-bar" id="saBar"><span class="caps" id="saCount"></span><span><button type="button" class="linkbtn" id="saAll">Everyone with alerts</button> · <button type="button" class="linkbtn" id="saClear">Clear</button></span></div>
+    <div class="msg"><label class="caps" for="saMsg">Message</label><textarea id="saMsg" rows="3" maxlength="240" placeholder="e.g. Squad's up for Saturday, check the app"></textarea>
+    <button type="button" class="btn" id="saGo">SEND ALERT</button></div>
+    <div id="saOut" aria-live="polite"></div>` : ""}
+    ${sectionHead("The squad")}
     <div class="sa-filter">
       <button type="button" class="pick" data-f="all">Everyone</button>
       <button type="button" class="pick" data-f="alerts">Alerts on</button>
       <button type="button" class="pick" data-f="none">No alerts</button>
     </div>
     <div class="sa-list" id="saList"></div>
-    ${canSend ? `
-    ${sectionHead("Send an alert")}
-    <p class="empty serif" style="margin-top:4px">${live ? "Tap players above to choose who gets it." : "Alerts aren't switched on for this club yet. Once they are, the button below works."}</p>
-    <div class="pick-bar"><span class="caps" id="saCount"></span><span><button type="button" class="linkbtn" id="saAll">Everyone with alerts</button> · <button type="button" class="linkbtn" id="saClear">Clear</button></span></div>
-    <div class="msg"><label class="caps" for="saMsg">Message</label><textarea id="saMsg" rows="3" maxlength="240" placeholder="e.g. Squad's up for Saturday, check the app"></textarea>
-    <button type="button" class="btn" id="saGo">SEND ALERT</button></div>
-    <div id="saOut" aria-live="polite"></div>` : ""}
+
     <button type="button" class="linkbtn" id="saRefresh" style="display:block;margin:18px auto 0">Refresh the list</button>`;
   const list = el.querySelector("#saList");
   const draw = () => {
@@ -2040,10 +2057,18 @@ async function renderSquadAlerts(el, heading) {
     list.innerHTML = rows.map(p => `<button type="button" class="pick${saPick.includes(p.id) ? " on" : ""}" data-id="${esc(p.id)}" ${canSend ? "" : "disabled"}>${nameHtml(p.name)}<small>${esc(status(p))}</small></button>`).join("")
       || emptyLine(saFilter === "alerts" ? "Nobody has alerts on yet." : "Everyone has alerts on.");
     if (!canSend) return;
+    el.querySelectorAll("[data-to]").forEach(b => b.classList.toggle("on", b.dataset.to === saTo));
+    const nSup = devs.filter(d => d.role === "supporters" && d.alerts).length, nTeam = devs.filter(d => d.role !== "supporters" && d.alerts).length;
+    el.querySelector("#saWho").textContent = !live ? "Alerts aren't switched on for this club yet. Once they are, the button below works."
+      : saTo === "chosen" ? "Tap players in the list below to choose who gets it."
+      : saTo === "players" ? `Every player and staff phone with alerts on (${nTeam}).`
+      : saTo === "supporters" ? `Every supporter's phone with alerts on (${nSup}).`
+      : `Every phone with alerts on, players and supporters (${nTeam + nSup}).`;
+    el.querySelector("#saBar").hidden = saTo !== "chosen";
     el.querySelector("#saCount").textContent = saPick.length ? `${saPick.length} chosen` : "Nobody chosen";
     const go = el.querySelector("#saGo");
-    go.disabled = !live || !saPick.length;
-    go.textContent = !live ? "NOT SWITCHED ON YET" : saPick.length ? `SEND ALERT (${saPick.length})` : "SEND ALERT";
+    go.disabled = !live || (saTo === "chosen" && !saPick.length);
+    go.textContent = !live ? "NOT SWITCHED ON YET" : saTo === "chosen" ? (saPick.length ? `SEND ALERT (${saPick.length})` : "SEND ALERT") : `SEND TO ${SA_TO[saTo]}`;
   };
   el.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => { saFilter = b.dataset.f; draw(); }));
   list.addEventListener("click", e => {
@@ -2054,18 +2079,19 @@ async function renderSquadAlerts(el, heading) {
   if (canSend) {
     el.querySelector("#saAll").addEventListener("click", () => { saPick = ppl.filter(p => st(p) && st(p).alerts).map(p => p.id); draw(); });
     el.querySelector("#saClear").addEventListener("click", () => { saPick = []; draw(); });
+    el.querySelectorAll("[data-to]").forEach(b => b.addEventListener("click", () => { saTo = b.dataset.to; draw(); }));
     el.querySelector("#saGo").addEventListener("click", async () => {
       const msg = el.querySelector("#saMsg").value.trim(), out = el.querySelector("#saOut"), go = el.querySelector("#saGo");
       if (!msg) { out.innerHTML = `<p class="note">Write a message first.</p>`; return el.querySelector("#saMsg").focus(); }
       go.disabled = true; go.textContent = "SENDING…"; out.innerHTML = "";
-      const chosen = ppl.filter(p => saPick.includes(p.id));
+      const chosen = saTo === "chosen" ? ppl.filter(p => saPick.includes(p.id)) : [];
       const reach = chosen.filter(p => st(p) && st(p).alerts), miss = chosen.filter(p => !(st(p) && st(p).alerts));
       let note = "";
       try {
-        const r = await fetch(ALERT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pw: UNLOCK_PW, pids: saPick, message: msg }) });
+        const r = await fetch(ALERT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pw: UNLOCK_PW, to: saTo, pids: saTo === "chosen" ? saPick : [], message: msg }) });
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.sent) {
-          note = `${reach.length ? `<p class="note">✓ Sent to ${esc(reach.map(p => p.name).join(", "))} (${j.phones} phone${j.phones === 1 ? "" : "s"}).</p>` : ""}`
+          note = saTo !== "chosen" ? `<p class="note">✓ Sent to ${SA_TO[saTo].toLowerCase()} (${j.phones} phone${j.phones === 1 ? "" : "s"}).</p>` : `${reach.length ? `<p class="note">✓ Sent to ${esc(reach.map(p => p.name).join(", "))} (${j.phones} phone${j.phones === 1 ? "" : "s"}).</p>` : ""}`
             + `${j.warnings && j.warnings.length ? `<p class="note">OneSignal said: ${esc(j.warnings.map(w => typeof w === "string" ? w : JSON.stringify(w)).join("; "))}</p>` : ""}`
             + `${miss.length ? `<p class="note">✗ ${esc(miss.map(p => p.name).join(", "))} ${miss.length === 1 ? "hasn't" : "haven't"} got alerts on, so text ${miss.length === 1 ? "them" : "them"} instead.</p>` : ""}`;
           saPick = []; el.querySelector("#saMsg").value = "";
@@ -2158,7 +2184,7 @@ function backLink(to = "home", label = "Manager") {
 }
 function renderManager() {
   const el = $("#manager");
-  const views = { home: mgrHome, plan: mgrPlanner, game: mgrGame, players: mgrPlayers, add: mgrAdd, alerts: mgrAlerts, gfx: mgrGraphics, msgs: mgrMessages, result: mgrResult };
+  const views = { home: mgrHome, plan: mgrPlanner, game: mgrGame, players: mgrPlayers, add: mgrAdd, alerts: mgrAlerts, admin: mgrAdmin, gfx: mgrGraphics, msgs: mgrMessages, result: mgrResult };
   const panel = el.closest("[role=tabpanel]") || el;   // opening the tab again fetches the latest (the Alerts page sets its own)
   panel._recheck = () => { if (Date.now() - HUBP_AT > 15000 && ["home", "plan"].includes(mgrView)) loadPlanning(true).then(() => renderManager()); };
   (views[mgrView] || mgrHome)(el);
@@ -2195,7 +2221,9 @@ function mgrHome(el) {
       <button type="button" class="btn" data-go="alerts">ALERTS</button>
       <button type="button" class="btn" data-go="gfx">GRAPHICS</button>
       <button type="button" class="btn" data-go="msgs">MESSAGES</button>
-    </div>`;
+    </div>
+    <button type="button" class="btn ghost wide" data-go="admin" style="width:100%;justify-content:center">CLUB ADMIN ${ARROW_SVG}</button>
+    <p class="note">To-do list, visits, alerts, fixture changes and passwords. Helpers can use it with the manager password.</p>`;
 }
 
 /* the planner: one position across the next four games */
@@ -2397,6 +2425,158 @@ function mgrAdd(el) {
 }
 
 /* the other manager pages, as they were */
+/* ---------- Club admin: for the manager and helpers (manager password), never the passwords themselves ---------- */
+const ADMIN_URL = HUB_URL ? HUB_URL + "admin" : "", FIXTURE_URL = HUB_URL ? HUB_URL + "fixture" : "", PASSWORD_URL = HUB_URL ? HUB_URL + "password" : "";
+const ADM_TABS = { todo: "TO-DO", visits: "VISITS", alerts: "ALERTS", fixtures: "FIXTURES", passwords: "PASSWORDS" };
+let admTab = "todo", ADMQ = null, admEdit = "", admPrefill = "";
+async function loadAdminQueue() {
+  try { ADMQ = await hubPost(ADMIN_URL, {}); } catch (e) { ADMQ = ADMQ || { fixtures: {}, passwords: {}, error: true }; }
+  return ADMQ;
+}
+const whenText = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); };
+function mgrAdmin(el) {
+  el.innerHTML = backLink() + `<h2 class="panel-title display" style="font-size:40px">Club admin</h2>
+    <div class="seg adm-seg">${Object.entries(ADM_TABS).map(([k, v]) => `<button type="button" data-adm="${k}" class="${k === admTab ? "on" : ""}">${v}</button>`).join("")}</div>
+    <div id="admBody" style="margin-top:6px"></div>`;
+  el.querySelectorAll("[data-adm]").forEach(b => b.addEventListener("click", () => { admTab = b.dataset.adm; admEdit = ""; mgrAdmin(el); bindBack(el); }));
+  const body = $("#admBody");
+  ({ todo: admTodo, visits: admVisits, alerts: admAlerts, fixtures: admFixtures, passwords: admPasswords })[admTab](body);
+}
+const bindBack = el => el.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => mgrGo(b.dataset.back)));
+function chkList(list) {
+  return list.map(([k, t2, d]) => `<div class="chk ${k}"><span class="ic" aria-label="${k === "ok" ? "OK" : "Needs attention"}">${k === "ok" ? "✓" : "!"}</span><div><div class="t">${esc(t2)}</div>${d ? `<div class="d">${esc(d)}</div>` : ""}</div></div>`).join("");
+}
+async function admTodo(el) {
+  const list = siteChecks(DATA), m = nextGames(1)[0];
+  const add = (k, t2, d) => list.unshift([k, t2, d || ""]);
+  if (m) {
+    const silent = squadPeople().filter(p => !availOf(m.date, p.id)).length;
+    silent ? add("warn", `${silent} player${silent === 1 ? "" : "s"} haven't said if they can play v ${m.opponent}`, "Send them an alert from the Alerts tab.") : list.push(["ok", `Everyone has replied for ${m.opponent}`, ""]);
+  }
+  const noPos = squadPeople().filter(p => !p.pos).length;
+  if (noPos) add("warn", `${noPos} player${noPos === 1 ? " has" : "s have"} no position`, "Set them in Players, so the planner sorts them.");
+  const q = ADMQ || await loadAdminQueue();
+  const nf = Object.keys(q.fixtures || {}).length, np = Object.keys(q.passwords || {}).length;
+  if (nf || np) list.push(["ok", [nf ? `${nf} fixture change${nf === 1 ? "" : "s"}` : "", np ? `${np} password change${np === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") + " waiting for tonight's update", ""]);
+  list.sort((a, b) => (a[0] === "warn" ? 0 : 1) - (b[0] === "warn" ? 0 : 1));
+  const n = list.filter(x => x[0] === "warn").length;
+  el.innerHTML = `<p class="panel-sub serif">${n ? `${n} thing${n > 1 ? "s" : ""} to sort` : "Nothing to sort"}</p><div style="margin-top:14px">${chkList(list)}</div>`;
+}
+async function admVisits(el) {
+  el.innerHTML = `<p class="empty serif">Counting…</p>`;
+  let devs = null;
+  try { const j = await hubPost(DEVICES_URL, {}); devs = j.devices; } catch (e) {}
+  if (!Array.isArray(devs)) { el.innerHTML = `<p class="empty serif">Couldn't load the numbers. Try again in a minute.</p>`; return; }
+  const day = n => new Date(Date.now() - n * 86400e3).toISOString().slice(0, 10);   // UTC days, as the hub records them
+  const days = [...Array(28)].map((_, i) => day(27 - i));
+  const seen = (d, from, to) => (d.days || []).some(x => x >= from && x <= to);
+  const count = (from, to, f = () => true) => devs.filter(d => f(d) && seen(d, from, to)).length;
+  const T = day(0), W = day(6), M = day(27);
+  const perDay = days.map(x => devs.filter(d => (d.days || []).includes(x)).length), top = Math.max(1, ...perDay);
+  const kinds = [["Players & staff", d => d.role !== "supporters"], ["Supporters", d => d.role === "supporters"]];
+  el.innerHTML = `
+    <div class="tiles">
+      <div class="tile dark"><div class="caps">Today</div><b>${count(T, T)}</b></div>
+      <div class="tile"><div class="caps">7 days</div><b>${count(W, T)}</b></div>
+      <div class="tile"><div class="caps">28 days</div><b>${count(M, T)}</b></div>
+    </div>
+    <p class="note">Phones that opened the app. Each phone counts once a day, however often it's opened.</p>
+    ${sectionHead("Last 28 days")}
+    <div class="vbars" aria-label="Phones each day">${perDay.map((n, i) => `<span title="${esc(fmt(days[i], { day: "numeric", month: "short" }))}: ${n}" style="height:${Math.round(n / top * 100)}%"></span>`).join("")}</div>
+    <div class="vbars-x caps"><span>${esc(fmt(days[0], { day: "numeric", month: "short" }))}</span><span>Today</span></div>
+    ${sectionHead("Who, last 7 days")}
+    ${kinds.map(([k, f]) => `<div class="ft-row"><span class="caps">${k}</span><span>${count(W, T, f)}</span></div>`).join("")}
+    <p class="note">Counting started when this page was added, so the first few weeks will look quiet.</p>`;
+}
+function admAlerts(el) {
+  el.innerHTML = `<div id="admSa"></div>`;
+  renderSquadAlerts($("#admSa"), "").then(() => { if (admPrefill && $("#saMsg")) { $("#saMsg").value = admPrefill; admPrefill = ""; } });
+}
+async function admFixtures(el) {
+  const q = ADMQ || await loadAdminQueue(), F = q.fixtures || {};
+  const games = nextGames(12);
+  const row = g => {
+    const w = F[g.date], open = admEdit === g.date;
+    const now = [g.kickOff ? fmtTime(g.kickOff) : "", g.ground || ""].filter(Boolean).join(" · ");
+    const change = w ? [w.status && w.status !== "Scheduled" ? w.status.toUpperCase() : w.status ? "BACK ON" : "", w.ko ? "KO " + fmtTime(w.ko) : "", w.ground ? w.ground : ""].filter(Boolean).join(" · ") : "";
+    return `<div class="fx-adm${open ? " open" : ""}">
+      <button type="button" class="fx-adm-head" data-fx="${g.date}"><span><b>${esc(fmt(g.date, { weekday: "short", day: "numeric", month: "short" }))} · ${esc(gameTitle(g))}</b><small>${esc(now || "No kick-off or venue yet")}</small>
+        ${w ? `<small class="wait">Waiting: ${esc(change)}</small>` : ""}</span><span class="caps">${open ? "CLOSE" : "CHANGE"}</span></button>
+      ${open ? `<div class="fx-form">
+        <div class="seg" id="fxStatus">${[["", "AS IT IS"], ["Postponed", "POSTPONED"], ["Cancelled", "CANCELLED"]].map(([v, t2]) => `<button type="button" data-st="${v}" class="${(w ? w.status : "") === v ? "on" : ""}">${t2}</button>`).join("")}</div>
+        <label class="caps" for="fxKo">New kick-off</label><input type="time" id="fxKo" value="${esc(w && w.ko || "")}">
+        <label class="caps" for="fxGround">New venue</label><input type="text" id="fxGround" maxlength="60" placeholder="${esc(g.ground || "Ground name")}" value="${esc(w && w.ground || "")}">
+        <label class="caps" for="fxNote">Note (optional)</label><input type="text" id="fxNote" maxlength="120" placeholder="e.g. waterlogged pitch" value="${esc(w && w.note || "")}">
+        <button type="button" class="btn" id="fxSave" style="width:100%;justify-content:center;margin-top:12px">SAVE CHANGE</button>
+        ${w ? `<button type="button" class="linkbtn" id="fxUndo" style="display:block;margin:12px auto 0">Cancel this change</button>` : ""}
+        <div id="fxOut" aria-live="polite"></div></div>` : ""}
+    </div>`;
+  };
+  el.innerHTML = `<p class="panel-sub serif">Postponed, cancelled, new kick-off or new venue</p>
+    <div style="margin-top:12px">${games.map(row).join("") || emptyLine("No fixtures coming up.")}</div>
+    <p class="note">Changes go into the CRM and the app at tonight's update. Send an alert so people know now.</p>`;
+  el.querySelectorAll("[data-fx]").forEach(b => b.addEventListener("click", () => { admEdit = admEdit === b.dataset.fx ? "" : b.dataset.fx; admFixtures(el); }));
+  if (!admEdit) return;
+  const g = games.find(x => x.date === admEdit); if (!g) return;
+  let st = (F[g.date] && F[g.date].status) || "";
+  el.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => { st = b.dataset.st; el.querySelectorAll("[data-st]").forEach(x => x.classList.toggle("on", x === b)); }));
+  const send = async payload => {
+    const out = $("#fxOut");
+    try {
+      const j = await hubPost(FIXTURE_URL, { date: g.date, ...payload });
+      ADMQ = { ...(ADMQ || {}), fixtures: j.fixtures, passwords: j.passwords || (ADMQ || {}).passwords };
+      if (payload.undo) { admEdit = ""; return admFixtures(el); }
+      const w = j.saved, what = [w.status === "Postponed" ? "is postponed" : w.status === "Cancelled" ? "is cancelled" : "", w.ko ? `now kicks off at ${fmtTime(w.ko)}` : "", w.ground ? `is now at ${w.ground}` : ""].filter(Boolean).join(" and ");
+      admPrefill = `${fmt(g.date, { weekday: "short", day: "numeric", month: "short" })} v ${g.opponent} ${what}.${w.note ? " " + w.note : ""}`;
+      admEdit = ""; await admFixtures(el);
+      el.insertAdjacentHTML("afterbegin", `<p class="note">✓ Saved. <button type="button" class="linkbtn" id="fxTell">Send an alert about it</button></p>`);
+      $("#fxTell").addEventListener("click", () => { admTab = "alerts"; mgrAdmin($("#manager")); bindBack($("#manager")); });
+    } catch (e) { out.innerHTML = `<p class="note">Couldn't save: ${esc(e.message || "try again in a minute")}.</p>`; }
+  };
+  $("#fxSave").addEventListener("click", () => send({ status: st, ko: $("#fxKo").value, ground: $("#fxGround").value.trim(), note: $("#fxNote").value.trim() }));
+  if ($("#fxUndo")) $("#fxUndo").addEventListener("click", () => send({ undo: true }));
+}
+async function admPasswords(el) {
+  const q = ADMQ || await loadAdminQueue(), P = q.passwords || {};
+  const labels = { players: "Players", supporters: "Supporters", manager: "Manager (and helpers)" };
+  const row = r => {
+    const w = P[r], open = admEdit === r;
+    return `<div class="fx-adm${open ? " open" : ""}">
+      <button type="button" class="fx-adm-head" data-pwr="${r}"><span><b>${labels[r]}</b>
+        <small>${w ? `<span class="wait">New ${w.open ? "setting (no password)" : "password"} waiting for tonight's update · ${esc(whenText(w.at))}</span>` : "No change waiting"}</small></span><span class="caps">${open ? "CLOSE" : "CHANGE"}</span></button>
+      ${open ? `<div class="fx-form">
+        ${r === "supporters" ? `<label class="remember" style="justify-content:flex-start"><input type="checkbox" id="pwOpen"> No password: supporters use the "I'm a supporter" button</label>` : ""}
+        <label class="caps" for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="30">
+        <label class="caps" for="pwNew2">Type it again</label><input type="password" id="pwNew2" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="30">
+        <button type="button" class="btn" id="pwSave" style="width:100%;justify-content:center;margin-top:12px">SAVE NEW PASSWORD</button>
+        ${w ? `<button type="button" class="linkbtn" id="pwUndo" style="display:block;margin:12px auto 0">Cancel this change</button>` : ""}
+        <div id="pwOut" aria-live="polite"></div></div>` : ""}
+    </div>`;
+  };
+  el.innerHTML = `<p class="panel-sub serif">Change who can get in</p>
+    <div style="margin-top:12px">${Object.keys(labels).map(row).join("")}</div>
+    <p class="note">Passwords are never shown here. A new one starts working after tonight's update, and the old one stops then, so tell people the new one yourself. Capitals don't matter.${admEdit === "manager" ? " Changing the manager password means typing the new one on this phone after the update." : ""}</p>`;
+  el.querySelectorAll("[data-pwr]").forEach(b => b.addEventListener("click", () => { admEdit = admEdit === b.dataset.pwr ? "" : b.dataset.pwr; admPasswords(el); }));
+  const r = admEdit; if (!labels[r]) return;
+  const openBox = $("#pwOpen");
+  if (openBox) openBox.addEventListener("change", () => { $("#pwNew").disabled = $("#pwNew2").disabled = openBox.checked; });
+  const send = async payload => {
+    const out = $("#pwOut");
+    try {
+      const j = await hubPost(PASSWORD_URL, { login: r, ...payload });
+      ADMQ = { ...(ADMQ || {}), passwords: j.passwords, fixtures: j.fixtures || (ADMQ || {}).fixtures };
+      admEdit = ""; await admPasswords(el);
+      if (!payload.undo) el.insertAdjacentHTML("afterbegin", `<p class="note">✓ Saved. It takes over after tonight's update.</p>`);
+    } catch (e) { out.innerHTML = `<p class="note">${esc(e.message || "Couldn't save. Try again in a minute")}.</p>`; }
+  };
+  $("#pwSave").addEventListener("click", () => {
+    const open = !!(openBox && openBox.checked), a = $("#pwNew").value.trim(), b = $("#pwNew2").value.trim();
+    if (!open && a !== b) { $("#pwOut").innerHTML = `<p class="note">The two don't match.</p>`; return; }
+    send(open ? { open: true } : { password: a });
+    $("#pwNew").value = $("#pwNew2").value = "";
+  });
+  if ($("#pwUndo")) $("#pwUndo").addEventListener("click", () => send({ undo: true }));
+}
 function mgrAlerts(el) {
   el.innerHTML = backLink() + `<div id="mgrAlerts"></div>`;
   renderSquadAlerts($("#mgrAlerts"), `<h2 class="panel-title display" style="font-size:40px">Alerts</h2><p class="panel-sub serif">Who's got the app and match alerts on their phone</p>`);
@@ -3098,7 +3278,7 @@ async function renderVisitors() {
       ${sectionHead("Most-viewed tabs")}
       ${tabRows.some(r => r[1]) ? bars(tabRows) : emptyLine("No tab views yet.")}
       ${sectionHead("Graphics made")}
-      ${gfxRows.some(r => r[1]) ? bars(gfxRows) : emptyLine("Ollie hasn't made any graphics yet.")}
+      ${gfxRows.some(r => r[1]) ? bars(gfxRows) : emptyLine("No graphics made yet.")}
       <button type="button" class="btn" id="gcRefresh" style="width:100%;justify-content:center;margin-top:22px">REFRESH</button>
       <p class="note" style="text-align:center"><a href="${esc(DATA.goatcounter || "")}" target="_blank" rel="noopener">Open the full GoatCounter dashboard</a></p>`;
     $("#gcRefresh").addEventListener("click", renderVisitors);
@@ -3135,17 +3315,18 @@ function siteChecks(s) {
   const out = [], ok = (t2, d) => out.push(["ok", t2, d || ""]), warn = (t2, d) => out.push(["warn", t2, d || ""]);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const m = s.nextMatch || {}, md = parseDate(m.date);
-  if (!m.opponent) warn("No next match set", "Send next match details or a Full-Time fixtures screenshot.");
-  else if (md && md < today) warn(`Next match (${m.opponent}) is in the past`, "Send the result so the site moves on.");
+  if (!m.opponent) warn("No next match set", "The fixtures need adding to the CRM.");
+  else if (md && md < today) warn(`Next match (${m.opponent}) is in the past`, "Enter the result (Manager, Enter a result) so the app moves on.");
   else ok(`Next match: ${m.opponent}${m.homeAway ? ` (${haWord(m.homeAway)})` : ""}`, [m.date ? fmt(m.date, { weekday: "short", day: "numeric", month: "short" }) : "", m.kickOff ? "KO " + fmtTime(m.kickOff) : ""].filter(Boolean).join(" · "));
   if (m.opponent) {
     if (!m.kickOff) warn("No kick-off time for the next match");
     if (!m.ground) warn("No venue for the next match");
     const daysAway = md ? (md - today) / 864e5 : 99;
-    if ((s.squad || []).length) ok(`Squad picked (${s.squad.length} players)`);
-    else if (daysAway <= 7) warn("Squad not announced yet", "Send Ollie's squad message when it's out.");
+    const confirmed = m.date && typeof planOf === "function" && planOf(m.date).confirmed;
+    if ((s.squad || []).length || confirmed) ok(confirmed ? "Squad confirmed" : `Squad picked (${s.squad.length} players)`);
+    else if (daysAway <= 7) warn("Squad not confirmed yet", "Plan the squad, then Confirm and send.");
     else ok("Squad not needed yet", "The game is more than a week away.");
-    m.preview ? ok("Match preview written (players, supporters & manager)") : warn("No match preview yet", "Run an update and one will be written.");
+    m.preview ? ok("Match preview written (players, supporters & manager)") : warn("No match preview yet", "One is written at the next update.");
   }
   const last = [...(s.results || [])].sort((a, b) => (parseDate(b.date) || 0) - (parseDate(a.date) || 0))[0];
   if (last) {
@@ -3154,11 +3335,11 @@ function siteChecks(s) {
       !r.motm ? "Man of the Match" : "", SUPP_AWARD && !r.supporters ? "Supporters' Player" : "", !r.writeup ? "match report write-up" : ""].filter(Boolean);
     miss.length ? warn(`Last result v ${last.opponent} (${last.score}) is missing: ${miss.join(", ")}`) : ok(`Last result v ${last.opponent} (${last.score}) is complete`);
     const asOf = parseDate((s.leagueTable || {}).asOf), ld = parseDate(last.date);
-    if (!asOf || (ld && asOf < ld)) warn("League table is older than the last result", "Send a fresh Full-Time table screenshot.");
+    if (!asOf || (ld && asOf < ld)) warn("League table is older than the last result", "The latest table needs adding to the CRM.");
     else ok(`League table as of ${fmt(s.leagueTable.asOf, { day: "numeric", month: "short" })}`);
   }
   const stale = (s.fixtures || []).filter(f => { const d = parseDate(f.date); return d && d < today; });
-  stale.length ? warn(`${stale.length} past game${stale.length > 1 ? "s" : ""} still listed under "Coming up"`, stale.map(f => f.opponent).join(", ") + " – send the result" + (stale.length > 1 ? "s" : "") + ".")
+  stale.length ? warn(`${stale.length} past game${stale.length > 1 ? "s" : ""} still listed under "Coming up"`, stale.map(f => f.opponent).join(", ") + " – enter the result" + (stale.length > 1 ? "s" : "") + ".")
     : ok(`${(s.fixtures || []).length} upcoming fixtures listed`);
   if (s.fines) {
     const owed = (s.fines.list || []).filter(f => !f.paid).reduce((a, f) => a + (+f.amount || 0), 0);
@@ -3170,7 +3351,7 @@ function renderCheck() {
   const list = siteChecks(ADMIN.site || {}), n = list.filter(x => x[0] === "warn").length;
   $("#check").innerHTML = `
     <h2 class="panel-title display">Site check</h2>
-    <p class="panel-sub serif">${n ? `${n} thing${n > 1 ? "s" : ""} to sort in your next update` : "Everything's up to date"}</p>
+    <p class="panel-sub serif">${n ? `${n} thing${n > 1 ? "s" : ""} to sort ` : "Everything's up to date"}</p>
     <div style="margin-top:14px">${list.map(([k, t2, d]) => `<div class="chk ${k}"><span class="ic" aria-label="${k === "ok" ? "OK" : "Needs attention"}">${k === "ok" ? "✓" : "!"}</span><div><div class="t">${esc(t2)}</div>${d ? `<div class="d">${esc(d)}</div>` : ""}</div></div>`).join("")}</div>`;
 }
 async function renderHistory() {

@@ -117,6 +117,7 @@ def master(sheet, cfg, today, conf):
             if d >= today:
                 f = dict(base)
                 if hhmm(col(m, "Kick-off")): f["kickOff"] = hhmm(col(m, "Kick-off"))
+                if col(m, "Ground"): f["ground"] = col(m, "Ground")
                 fixtures.append(f)
             continue
         r = dict(base, score=score)

@@ -15,6 +15,9 @@
 //   POST /api/avail    any club password: a player's "can you play?" for one game (Y / M / N, with a note)
 //   POST /api/plan     manager or admin: who starts and who's on the bench for one game, captain, keeper, confirmed
 //   POST /api/player   manager or admin: add a player, or change a player's positions
+//   POST /api/admin    manager or admin: fixture changes and password changes waiting for the sync (never the passwords)
+//   POST /api/fixture  manager or admin: a fixture is postponed / cancelled / back on, or its kick-off or venue changes
+//   POST /api/password manager or admin: a new password for players, supporters or manager, held until the sync
 // Passwords: only their hashes are here (sha-256 of "yca:<slug>:" + password in capitals), built from the sheet's Access tab.
 // Cloudflare settings: KV namespace bound as SCORES; secret ONESIGNAL_KEY only once the club has its own OneSignal app.
 export const CLUB = {{HUB_CONFIG}};
@@ -218,8 +221,10 @@ async function device(body, env) {
   const platform = ['iphone', 'android', 'computer'].includes(body.platform) ? body.platform : 'computer';
   const now = new Date().toISOString();
   const why = !told ? ((was && was.why) || '') : String(body.why || '').replace(/[^\w .,'():/-]/g, '').slice(0, 120);   // why alerts can't start on this phone, if they can't
-  const rec = { pid, name, role, installed: !!body.installed, alerts: told ? !!body.alerts : !!(was && was.alerts), osId, platform, why, first: (was && was.first) || now, last: now };
-  const same = was && ['pid', 'name', 'role', 'installed', 'alerts', 'osId', 'platform', 'why'].every(k => was[k] === rec[k]);
+  const today = new Date().toISOString().slice(0, 10), days0 = (was && Array.isArray(was.days)) ? was.days : [];
+  const days = days0.includes(today) ? days0 : [today, ...days0].slice(0, 28);   // the last 28 days it opened the app, for Visits
+  const rec = { days, pid, name, role, installed: !!body.installed, alerts: told ? !!body.alerts : !!(was && was.alerts), osId, platform, why, first: (was && was.first) || now, last: now };
+  const same = was && days === days0 && ['pid', 'name', 'role', 'installed', 'alerts', 'osId', 'platform', 'why'].every(k => was[k] === rec[k]);
   if (same && Date.now() - Date.parse(was.last) < DEVICE_REFRESH) return reply({ saved: false });
   await env.SCORES.put('dev:' + id, JSON.stringify(rec), { expirationTtl: DEVICE_DAYS * 86400 });
   return reply({ saved: true });
@@ -236,16 +241,18 @@ async function devices(body, env) {
   } while (cursor && keys.length < 2000);
   const list = (await Promise.all(keys.map(k => env.SCORES.get(k, 'json').catch(() => null)))).filter(Boolean);
   // never send the OneSignal ids or device ids back out: the screen only needs who, what and when
-  return reply({ devices: list.map(({ pid, name, role, installed, alerts, platform, why, last }) => ({ pid, name, role, installed, alerts, platform, why, last })),
+  return reply({ devices: list.map(({ pid, name, role, installed, alerts, platform, why, last, days }) => ({ pid, name, role, installed, alerts, platform, why, last, days: days || [] })),
                  alertsReady: !!(APP_ID && env.ONESIGNAL_KEY) });
 }
 
 async function alert(body, env) {
   if (!['manager', 'admin'].includes(await who(body.pw, env))) return reply({ error: 'not allowed' }, 403);
   if (!APP_ID || !env.ONESIGNAL_KEY) return reply({ error: 'alerts are not set up for this club yet' }, 400);
-  const pids = [...new Set((Array.isArray(body.pids) ? body.pids : []).map(String).filter(p => PID_RE.test(p)))].slice(0, 100);
+  // who it goes to: chosen players (by player ID), the whole squad, the supporters, or everyone
+  const to = ['chosen', 'players', 'supporters', 'everyone'].includes(body.to) ? body.to : 'chosen';
+  const pids = to !== 'chosen' ? [] : [...new Set((Array.isArray(body.pids) ? body.pids : []).map(String).filter(p => PID_RE.test(p)))].slice(0, 100);
   const message = String(body.message || '').replace(/\s+/g, ' ').trim().slice(0, 240);
-  if (!pids.length) return reply({ error: 'no players chosen' }, 400);
+  if (to === 'chosen' && !pids.length) return reply({ error: 'no players chosen' }, 400);
   if (!message) return reply({ error: 'the message is empty' }, 400);
   const dayKey = 'alerts:' + new Date().toISOString().slice(0, 10);
   const sentToday = Number(await env.SCORES.get(dayKey)) || 0;
@@ -257,16 +264,20 @@ async function alert(body, env) {
     const page = await env.SCORES.list({ prefix: 'dev:', cursor });
     keys.push(...page.keys.map(k => k.name)); cursor = page.list_complete ? null : page.cursor;
   } while (cursor && keys.length < 2000);
-  const devs = (await Promise.all(keys.map(k => env.SCORES.get(k, 'json').catch(() => null)))).filter(d => d && pids.includes(d.pid) && d.alerts && d.osId);
+  const aimed = d => to === 'chosen' ? pids.includes(d.pid) : to === 'everyone' ? true : to === 'supporters' ? d.role === 'supporters' : d.role !== 'supporters';
+  const devs = (await Promise.all(keys.map(k => env.SCORES.get(k, 'json').catch(() => null)))).filter(d => d && aimed(d) && d.alerts && d.osId);
   const subs = [...new Set(devs.map(d => d.osId))];
   const noPhone = pids.filter(p => !devs.some(d => d.pid === p));
   const msg = { headings: { en: CLUB.appName }, contents: { en: message }, url: SITE, name: 'manager-alert' };
   // aim by the player-ID tag each phone carries (as Ludham's app does): reaches every subscribed phone of those players
-  const filters = pids.flatMap((p, i) => [...(i ? [{ operator: 'OR' }] : []), { field: 'tag', key: 'pid', relation: '=', value: p }]);
+  const tag = (key, value) => ({ field: 'tag', key, relation: '=', value });
+  const filters = to === 'chosen' ? pids.flatMap((p, i) => [...(i ? [{ operator: 'OR' }] : []), tag('pid', p)])
+    : to === 'players' ? [tag('team', '1')] : to === 'supporters' ? [tag('role', 'supporters')]
+    : [tag('team', '1'), { operator: 'OR' }, tag('role', 'supporters')];
   const results = [await push(env, { ...msg, filters })];
   const ok = results.some(j => j.id);
   // keep OneSignal's answer for the last alert, so a failed delivery can be looked into
-  await env.SCORES.put('alert:last', JSON.stringify({ at: new Date().toISOString(), pids, subs: subs.length, noPhone, results }), { expirationTtl: 30 * 86400 });
+  await env.SCORES.put('alert:last', JSON.stringify({ at: new Date().toISOString(), to, pids, subs: subs.length, noPhone, results }), { expirationTtl: 30 * 86400 });
   if (!ok) return reply({ error: 'OneSignal didn\'t send it (' + (results.flatMap(j => [].concat(j.errors || [])).map(e => typeof e === 'string' ? e : JSON.stringify(e)).join('; ') || 'no reason given') + ')' }, 502);
   await env.SCORES.put(dayKey, String(sentToday + 1), { expirationTtl: 2 * 86400 });
   // 25 seconds on, ask OneSignal how delivery went and keep it with the alert, so a silent failure has a reason
@@ -289,6 +300,48 @@ async function alert(body, env) {
     await env.SCORES.put('alert:report', JSON.stringify({ at: new Date().toISOString(), report }), { expirationTtl: 30 * 86400 });
   })().catch(e => env.SCORES.put('alert:report', JSON.stringify({ error: String(e) }))));
   return reply({ sent: true, phones: subs.length, left: ALERTS_A_DAY - sentToday - 1, warnings: results.flatMap(j => [].concat(j.errors || [])) });
+}
+
+/* ---------- the manager's admin: fixture changes and new passwords ----------
+   Both wait here only until the scheduled sync has written them into the CRM (Matches / Access tabs) and rebuilt the
+   app; then they're cleared. A password is never sent back out: the screen only learns that one is waiting. */
+const LOGINS = ['players', 'supporters', 'manager'];
+async function clubAdmin(path, body, env) {
+  const role = await who(body.pw, env);
+  if (!['manager', 'admin'].includes(role)) return reply({ error: 'not allowed' }, 403);
+  const [fx, pwq] = await Promise.all([env.SCORES.get('fixtures', 'json'), env.SCORES.get('passwords', 'json')]);
+  const F = fx || {}, P = pwq || {};
+  const waiting = () => ({ fixtures: F, passwords: Object.fromEntries(Object.entries(P).map(([r, v]) => [r, { at: v.at, by: v.by, open: !v.pw }])) });
+  if (path === '/admin') return reply(waiting(), 200, { 'Cache-Control': 'no-store' });
+
+  if (path === '/fixture') {   // one game: status On / Postponed / Cancelled, kick-off "HH:MM", venue; '' leaves it as it is
+    const date = String(body.date || '');
+    if (!DATE_RE.test(date)) return reply({ error: 'bad request' }, 400);
+    if (body.undo) { delete F[date]; await env.SCORES.put('fixtures', JSON.stringify(F)); return reply({ saved: null, ...waiting() }); }
+    const status = ['', 'Scheduled', 'Postponed', 'Cancelled'].includes(body.status) ? body.status : '';
+    const ko = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.ko || '')) ? body.ko : '';
+    const ground = clean(body.ground, 60), note = clean(body.note, 120);
+    if (!status && !ko && !ground) return reply({ error: 'nothing to change' }, 400);
+    F[date] = { status, ko, ground, note, by: role, at: new Date().toISOString() };
+    await env.SCORES.put('fixtures', JSON.stringify(F));
+    return reply({ saved: F[date], ...waiting() });
+  }
+  if (path === '/password') {   // a new password for one login; supporters may be left with none (the "I'm a supporter" button)
+    const login = String(body.login || ''), pw = String(body.password || '').trim();
+    if (!LOGINS.includes(login)) return reply({ error: 'bad request' }, 400);
+    if (body.undo) { delete P[login]; await env.SCORES.put('passwords', JSON.stringify(P)); return reply({ saved: false, ...waiting() }); }
+    const open = login === 'supporters' && !!body.open;
+    if (!open && !/^[A-Za-z0-9!?.@#£$%&*+_-]{6,30}$/.test(pw)) return reply({ error: 'use 6 to 30 letters, numbers or symbols, no spaces' }, 400);
+    if (!open) {   // it can't open a different login's copy of the app
+      const h = await sha256(`yca:${CLUB.slug}:` + pw.toUpperCase());
+      const clash = Object.entries(CLUB.hashes).some(([r, x]) => r !== login && x === h) || Object.entries(P).some(([r, v]) => r !== login && v.pw && v.pw.toUpperCase() === pw.toUpperCase());
+      if (clash) return reply({ error: 'another login already uses that password' }, 400);
+    }
+    P[login] = { pw: open ? '' : pw, by: role, at: new Date().toISOString() };
+    await env.SCORES.put('passwords', JSON.stringify(P));
+    return reply({ saved: true, ...waiting() });
+  }
+  return reply({ error: 'not found' }, 404);
 }
 
 /* ---------- planning: availability, the manager's plan for the next games, new players and positions ----------
@@ -392,6 +445,11 @@ export async function hub(req, env, ctx) {
       let body;
       try { body = await req.json(); } catch { return reply({ error: 'bad request' }, 400); }
       return planning(path, withKey(req, body), env);
+    }
+    if (['/admin', '/fixture', '/password'].includes(path) && req.method === 'POST') {
+      let body;
+      try { body = await req.json(); } catch { return reply({ error: 'bad request' }, 400); }
+      return clubAdmin(path, withKey(req, body), env);
     }
     if (path === '/subs' && req.method === 'POST') {
       let body;
