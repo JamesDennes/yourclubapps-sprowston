@@ -252,6 +252,15 @@
   .award .tbc { margin-top: 6px; font-family: "Source Serif 4", Georgia, serif; font-style: italic; font-size: 17px; color: var(--muted); }
   .award.star { background: var(--ink); color: var(--paper); }
   .award.star .caps, .award.star svg, .award.star .tbc { color: {{C_ACCENT_LIGHT}}; }
+  .awards.solo { grid-template-columns: 1fr; }
+  .awards.solo .award { padding: 22px 16px 20px; }
+  .awards.solo .award svg { width: 34px; height: 34px; }
+  .awards.solo .award .who { font-size: 38px; margin-top: 8px; }
+  .awards.solo .award .tbc { font-size: 20px; }
+  .award.spon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  .award.spon .caps { color: var(--muted); }
+  .award.spon img { max-width: 100%; max-height: 64px; object-fit: contain; }
+  .award.spon .who { margin-top: 0; }
   .tag { display: inline-block; margin-left: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--on-accent); background: var(--accent); vertical-align: 2px; }
 
   /* Fines */
@@ -929,8 +938,7 @@ function fullTimeBlock() {
   const line = (name, g, mine) => `<div class="sl ${mine ? "us" : ""}"><span class="nm">${esc(name)}</span><span class="gl">${g}</span></div>`;
   const rows = isAway(f.homeAway) ? line(f.opponent, them, false) + line(CLUB, us, true) : line(CLUB, us, true) + line(f.opponent, them, false);
   const bits = [
-    rep.motm ? `<div class="ft-row"><span class="caps">Man of the Match</span><span>${esc(cleanName(rep.motm))}</span></div>` : "",
-    rep.supporters ? `<div class="ft-row"><span class="caps">Supporters' Player</span><span>${esc(cleanName(rep.supporters))}</span></div>` : ""].join("");
+    rep.motm ? `<div class="ft-row"><span class="caps">Man of the Match${MOTM_SPONSOR ? ` · ${esc(MOTM_SPONSOR.name)}` : ""}</span><span>${esc(cleanName(rep.motm))}</span></div>` : ""].join("");
   return `
     <div class="ft">
       <div class="stamp-clip" aria-hidden="true"><div class="big-stamp ${r}">${r === "Drew" ? "DRAW" : r.toUpperCase()}</div></div>
@@ -1220,7 +1228,6 @@ function renderMatch(date) {
     return e.length ? e.map(([n, v]) => `<div class="ev"><span>${nameHtml(n)}</span><span class="n">${+v > 1 ? "×" + v : ""}</span></div>`).join("") : emptyLine(noneText);
   };
   const trophy = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/></svg>`;
-  const heart = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
   const award = (label, who, icon, star) => `<div class="award ${star ? "star" : ""}">${icon}<div class="caps">${label}</div>${who ? `<div class="who">${esc(cleanName(who))}</div>` : `<div class="tbc">To be confirmed</div>`}</div>`;
   const squad = [...(rep.squad || [])].filter(Boolean).sort(bySurname);
   const scored = us === 0 ? "No goals for {{CLUB}}." : "Not recorded yet.";
@@ -1231,9 +1238,9 @@ function renderMatch(date) {
       ${r ? `<div class="stamp display" aria-label="${r}">${r.toUpperCase()}</div>` : ""}
       <div class="scoreline">${rows}</div>
     </div>
-    <div class="awards">
+    <div class="awards${MOTM_SPONSOR ? "" : " solo"}">
       ${award("Man of the Match", rep.motm, trophy, true)}
-      ${award("Supporters' Player", rep.supporters, heart, false)}
+      ${MOTM_SPONSOR ? `<div class="award spon"><div class="caps">Sponsored by</div>${MOTM_SPONSOR.logo ? `<img src="${MOTM_SPONSOR.logo}" alt="${esc(MOTM_SPONSOR.name)}">` : `<div class="who">${esc(MOTM_SPONSOR.name)}</div>`}</div>` : ""}
     </div>
     ${rep.writeup ? sectionHead("Match report") + String(rep.writeup).split(/\n\s*\n/).map((para, i) => `<p class="preview${i ? "" : " first"}${/^\s*\*/.test(para) ? " footnote" : ""}">${esc(para)}</p>`).join("") : reportSoon(f) ? sectionHead("Match report") + `<p class="empty serif">Match report to follow.</p>` : ""}
     ${DATA.role === "supporters" ? `<aside class="club-note" aria-label="A message from the club"><img src="${$(".mast-row img") ? $(".mast-row img").src : ""}" alt=""><div><p>${esc(rep.clubNote || "Thank you, as always, for your continued support, home and away. It means a great deal to the players and everyone at the club.")}</p><p class="sig">From everyone at {{APP_NAME}}</p></div></aside>` : ""}
@@ -1269,7 +1276,6 @@ const STATS = {
   goals:       { label: "Top goal scorers", sub: "Season {{SEASON}}, all competitions" },
   assists:     { label: "Top assists",      sub: "Season {{SEASON}}, all competitions" },
   motm:        { label: "Man of the Match",  sub: "Season {{SEASON}}, awards from match reports", awards: true },
-  supporters:  { label: "Supporters' Player", sub: "Season {{SEASON}}, awards from match reports", awards: true },
   appearances: { label: "Appearances",      sub: "Season {{SEASON}}, all competitions" },
   allTimeApps: { label: "All-time appearances", sub: "Current squad, every season for {{CLUB}}" },
   team:        { label: "Team stats", sub: "Season {{SEASON}}, all completed games", team: true },
@@ -1352,7 +1358,7 @@ function teamStats() {
     ["Players used", String(used)]
   ];
 }
-/* MOTM and Supporters' Player totals, counted from each result's match report */
+/* Man of the Match totals, counted from each result's match report */
 function awardTally(key) {
   const t = {};
   (DATA.results || []).forEach(r => {
@@ -1479,7 +1485,7 @@ function templates() {
     const list = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1] || bySurname(a[0], b[0])).map(([n, v]) => n + (v > 1 ? ` (${v})` : "")).join(", ");
     out.push(["Full-time result", [`FULL TIME: ${score}`,
       list(r.goals) ? `Goals: ${list(r.goals)}` : "", list(r.assists) ? `Assists: ${list(r.assists)}` : "",
-      r.motm ? `Man of the Match: ${cleanName(r.motm)}` : "", r.supporters ? `Supporters' Player: ${cleanName(r.supporters)}` : ""].filter(Boolean).join("\n")]);
+      r.motm ? `Man of the Match: ${cleanName(r.motm)}${MOTM_SPONSOR ? ` (sponsored by ${MOTM_SPONSOR.name})` : ""}` : ""].filter(Boolean).join("\n")]);
   }
   if (DATA.fines) {
     const S = fineSummary(), owing = Object.entries(S.by).filter(([, v]) => v.owed > 0).sort((a, b) => b[1].owed - a[1].owed || bySurname(a[0], b[0]));
@@ -1543,7 +1549,6 @@ function withPending(base, list) {
       was.filter(n => !now.includes(n)).forEach(n => { if (d.appearances[n]) d.appearances[n]--; if (d.allTimeApps[n]) d.allTimeApps[n]--; });
       r.report = { ...old, squad: p.squad, goals: p.goals || {}, assists: p.assists || {} };
       if (p.motm) r.report.motm = p.motm;
-      if (p.supporters) r.report.supporters = p.supporters;
     }
     d.fixtures = (d.fixtures || []).filter(f => f.date !== p.date);
     const m = d.nextMatch || {};
@@ -1758,7 +1763,7 @@ async function renderFtDetails(g, site, s) {
   const tags = {};
   [...(rep.squad && rep.squad.length ? rep.squad : site.squad || [])].forEach(n => { tags[cleanName(n)] = n; });
   const names = [...new Set([...Object.keys(site.appearances || {}), ...Object.keys(site.allTimeApps || {}), ...Object.keys(tags)])].sort(bySurname);
-  let played = Object.keys(tags), goals = { ...(rep.goals || {}) }, assists = { ...(rep.assists || {}) }, motm = rep.motm || "", supp = rep.supporters || "";
+  let played = Object.keys(tags), goals = { ...(rep.goals || {}) }, assists = { ...(rep.assists || {}) }, motm = rep.motm || "";
   // nothing saved for this game yet: start from the scorers picked during the game (Ollie can still change them)
   let fromLive = false;
   if (!saved && !done) {
@@ -1779,7 +1784,6 @@ async function renderFtDetails(g, site, s) {
     <p class="note" id="ftdSum"></p>
     <div class="ftd-picks">
       <div><label class="caps" for="ftdMotm">Man of the Match</label><div class="select-wrap"><select id="ftdMotm"></select></div></div>
-      <div><label class="caps" for="ftdSupp">Supporters' Player</label><div class="select-wrap"><select id="ftdSupp"></select></div></div>
     </div>
     <button type="button" class="btn" id="ftdGo" style="width:100%;justify-content:center;margin-top:14px">SAVE FULL-TIME DETAILS</button>
     <div id="ftdOut" aria-live="polite">${saved ? `<p class="note">Saved ${esc(new Date(saved.at).toLocaleString("en-GB", { weekday: "short", hour: "numeric", minute: "2-digit", hour12: true }))}. Change anything and save again.</p>` : ""}</div>`;
@@ -1788,7 +1792,7 @@ async function renderFtDetails(g, site, s) {
   const paint = () => {
     goals = Object.fromEntries(Object.entries(goals).filter(([n, v]) => played.includes(n) && v > 0));
     assists = Object.fromEntries(Object.entries(assists).filter(([n, v]) => played.includes(n) && v > 0));
-    if (!played.includes(motm)) motm = ""; if (!played.includes(supp)) supp = "";
+    if (!played.includes(motm)) motm = "";
     box.querySelectorAll("#ftdSquad .pick").forEach(b => b.classList.toggle("on", played.includes(b.dataset.name)));
     $("#ftdCount").textContent = `${played.length} played`;
     const list = [...played].sort(bySurname);
@@ -1796,7 +1800,7 @@ async function renderFtDetails(g, site, s) {
     const gs = sum(goals), as = sum(assists);
     $("#ftdSum").textContent = `Goals ${gs} of ${us} · Assists ${as}` + (gs < us ? ` · ${us - gs} goal${us - gs > 1 ? "s" : ""} not given to anyone (own goal or unknown)` : "");
     const opts = sel => `<option value="">Not chosen yet</option>` + list.map(n => `<option ${n === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
-    $("#ftdMotm").innerHTML = opts(motm); $("#ftdSupp").innerHTML = opts(supp);
+    $("#ftdMotm").innerHTML = opts(motm);
     box.querySelectorAll("[data-ftd]").forEach(b => b.addEventListener("click", () => {
       const [k, n, d] = b.dataset.ftd.split(","), o = k === "g" ? goals : assists, nv = Math.max(0, (o[n] || 0) + +d);
       if (+d > 0 && sum(o) >= us) return;   // can't give out more than {{CLUB}} scored
@@ -1807,7 +1811,6 @@ async function renderFtDetails(g, site, s) {
     const n = b.dataset.name; played = played.includes(n) ? played.filter(x => x !== n) : [...played, n]; paint();
   }));
   $("#ftdMotm").addEventListener("change", e => { motm = e.target.value; });
-  $("#ftdSupp").addEventListener("change", e => { supp = e.target.value; });
   $("#ftdGo").addEventListener("click", async () => {
     const go = $("#ftdGo"), out = $("#ftdOut");
     if (!played.length) { out.innerHTML = `<p class="note">Tap who played first.</p>`; return; }
@@ -1815,7 +1818,7 @@ async function renderFtDetails(g, site, s) {
     try {
       const r = await fetch(HUB_URL + "result", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pw: UNLOCK_PW, date: g.date, opponent: g.opponent, homeAway: g.homeAway, us, them,
-          squad: [...played].sort(bySurname).map(n => tags[n] || n), goals, assists, motm, supporters: supp }) });
+          squad: [...played].sort(bySurname).map(n => tags[n] || n), goals, assists, motm }) });
       const j = await r.json().catch(() => ({}));
       out.innerHTML = r.status === 403 ? `<p class="note">That only works with the admin or manager password.</p>`
         : !r.ok ? `<p class="note">Couldn't save: ${esc(j.error || "try again in a minute")}.</p>`
@@ -2531,6 +2534,7 @@ function drawCrest(x, cx, cy, r, alpha = 1) {
 // Logos are bundled into the page (so the canvas stays exportable); with no logo file yet, the name is shown instead.
 const GFX_SPONSORS = {{GFX_SPONSORS}};
 let gfxType = "";
+const MOTM_SPONSOR = {{MOTM_SPONSOR}};   // CRM Sponsors row whose "Where it shows" says MOTM: shown beside the award
 const gfxSponsor = () => GFX_SPONSORS.find(s => s.on.includes(gfxType)) || GFX_SPONSORS.find(s => s.on.includes("all")) || null;
 const sponsorImgs = {};
 function sponsorLogo(sp) {
@@ -2539,12 +2543,20 @@ function sponsorLogo(sp) {
   return img.complete && img.naturalWidth ? img : null;
 }
 async function loadSponsorLogos() {   // so the first graphic made doesn't go out without its logo
-  await Promise.all(GFX_SPONSORS.map(sp => { sponsorLogo(sp); const i = sponsorImgs[sp.name]; return i && !i.complete ? new Promise(r => { i.onload = i.onerror = r; }) : 0; }));
+  await Promise.all([...GFX_SPONSORS, ...(MOTM_SPONSOR ? [MOTM_SPONSOR] : [])].map(sp => { sponsorLogo(sp); const i = sponsorImgs[sp.name]; return i && !i.complete ? new Promise(r => { i.onload = i.onerror = r; }) : 0; }));
 }
 function logoBox(x, img, bx, by, h, maxW, pad = 12) {   // a white box holding the logo, scaled to fit
   const r = img.width / img.height, lh = h - pad * 2, lw = Math.min(maxW - pad * 2, lh * r), w = lw + pad * 2;
   x.fillStyle = "#FFFFFF"; x.beginPath(); x.roundRect ? x.roundRect(bx, by, w, h, 8) : x.rect(bx, by, w, h); x.fill();
   x.drawImage(img, bx + pad, by + (h - lw / r) / 2, lw, lw / r); return w;
+}
+// the Man of the Match sponsor's panel: outlined, "sponsored by" over the logo (or the name until there's a logo)
+function motmSponsorPanel(x, bx, by, w, h) {
+  x.strokeStyle = G.paper; x.lineWidth = 4; x.strokeRect(bx + 2, by + 2, w - 4, h - 4);
+  label(x, "MOTM SPONSORED BY", bx + w / 2, by + 44, G.dim, "center", 17);
+  const logo = sponsorLogo(MOTM_SPONSOR), lh = Math.min(96, h - 84);
+  if (logo) { const lw = logoBox(x, logo, 0, -999, lh, w - 48); logoBox(x, logo, bx + (w - lw) / 2, by + 62 + (h - 62 - lh) / 2 - 8, lh, w - 48); }
+  else { const n = MOTM_SPONSOR.name.toUpperCase(); fit(x, n, F.anton, 52, w - 48, 26); x.fillStyle = G.paper; x.textAlign = "center"; x.fillText(n, bx + w / 2, by + h - 32); x.textAlign = "left"; }
 }
 const siteHost = () => { try { return new URL(SITE_URL).host.replace(/^www\./, ""); } catch (e) { return ""; } };
 
@@ -2718,25 +2730,25 @@ const gfx = {
     const word = us > them ? "WIN" : us < them ? "DEFEAT" : "DRAW";
     const p = poster("FULL TIME", fmt(f.date, { weekday: "long", day: "numeric", month: "long" }) + (f.homeAway ? ` · ${haWord(f.homeAway)}` : "")), { x } = p;
     const goals = listOf(rep.goals), assists = listOf(rep.assists);
-    let y = middle(p, 520 + (goals.length ? 150 : 0) + (rep.motm || rep.supporters ? 160 : 0));
-    faceOff(x, away ? f.opponent : CLUB, away ? CLUB : f.opponent, y, `${away ? them : us}–${away ? us : them}`, p.story ? 260 : 220);
-    y += 150 + (p.story ? 290 : 250);
+    const motmH = MOTM_SPONSOR ? 150 : 170, tight = !!rep.motm && !p.story;   // a post with MOTM: smaller score so it all fits
+    const big = p.story ? 260 : tight ? 150 : 220, gH = goals.length ? (tight ? 130 : 150) : 0;
+    let y = middle(p, 150 + big + 30 + (tight ? 90 : 120) + gH + (rep.motm ? motmH : 0));
+    faceOff(x, away ? f.opponent : CLUB, away ? CLUB : f.opponent, y, `${away ? them : us}–${away ? us : them}`, big);
+    y += 150 + big + 30;
     chip(x, word, GW / 2, y, 60, word === "WIN" ? G.acc : word === "DRAW" ? G.paper : G.faint, word === "WIN" ? G.onAcc : word === "DRAW" ? G.bg : G.paper, "center", 40);
-    y += 120;
+    y += tight ? 90 : 120;
     if (goals.length) {
       hline(x, y, 3, G.acc); label(x, goals.length + Object.values(rep.goals || {}).reduce((a, b) => a + b, 0) > 2 ? "GOALS" : "GOAL", GM, y + 54);
       x.font = F.inter(700, 36); x.fillStyle = G.paper; wrap(x, goals.join(", "), GW - GM * 2 - 170).slice(0, 2).forEach((l, i) => x.fillText(l, GM + 170, y + 58 + i * 44));
       if (assists.length) { x.font = F.inter(500, 26); x.fillStyle = G.dim; x.fillText(clip(x, "Assists: " + assists.join(", "), GW - GM * 2 - 170), GM + 170, y + 58 + Math.min(2, wrap(x, goals.join(", "), GW - GM * 2 - 170).length) * 44); }
-      y += 150;
+      y += gH;
     }
-    if (rep.motm || rep.supporters) {
-      const bw = (GW - GM * 2 - 24) / 2;
-      [["MAN OF THE MATCH", rep.motm, true], ["SUPPORTERS' PLAYER", rep.supporters, false]].filter(b => b[1]).forEach(([lab, who, star], i, arr) => {
-        const bx = arr.length === 1 ? GM : GM + i * (bw + 24), w = arr.length === 1 ? GW - GM * 2 : bw;
-        x.fillStyle = star ? G.paper : G.panel; x.fillRect(bx, y, w, 130);
-        label(x, lab, bx + 28, y + 44, star ? G.bg : G.dim, "left", 19);
-        fit(x, cleanName(who).toUpperCase(), F.anton, 54, w - 56, 28); x.fillStyle = star ? G.bg : G.paper; x.fillText(cleanName(who).toUpperCase(), bx + 28, y + 108);
-      });
+    if (rep.motm) {   // Man of the Match: beside its sponsor if there is one, else across the whole width
+      const w = MOTM_SPONSOR ? (GW - GM * 2 - 24) * .56 : GW - GM * 2, name = cleanName(rep.motm).toUpperCase();
+      x.fillStyle = G.paper; x.fillRect(GM, y, w, motmH);
+      label(x, "MAN OF THE MATCH", GM + 28, y + 46, G.bg, "left", MOTM_SPONSOR ? 19 : 22);
+      fit(x, name, F.anton, MOTM_SPONSOR ? 54 : 76, w - 56, 28); x.fillStyle = G.bg; x.fillText(name, GM + 28, y + motmH - 30);
+      if (MOTM_SPONSOR) motmSponsorPanel(x, GM + w + 24, y, GW - GM * 2 - w - 24, motmH);
     }
     return p.c;
   },
@@ -2756,20 +2768,19 @@ const gfx = {
       x.font = F.anton(goalS); x.fillStyle = isUs(n) ? G.hi : G.paper; x.textAlign = "right"; x.fillText(g == null ? "–" : String(g), GW - GM, y + rowH * .86); x.textAlign = "left";
       y += rowH; hline(x, y, 2, G.faint);
     });
-    // the two awards, as the app shows them: Man of the Match filled, Supporters' Player outlined
+    // Man of the Match, as the app shows it: filled, with its sponsor beside it, or on its own across the width
     y += 34;
-    const bw = (GW - GM * 2 - 24) / 2, bh = p.story ? 200 : 170;
+    const solo = !MOTM_SPONSOR, bw = solo ? GW - GM * 2 : (GW - GM * 2 - 24) / 2, bh = p.story ? (solo ? 250 : 200) : (solo ? 220 : 180);
     const trophy = new Path2D("M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3");
-    const heart = new Path2D("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z");
-    [["MAN OF THE MATCH", rep.motm, trophy, true], ["SUPPORTERS' PLAYER", rep.supporters, heart, false]].forEach(([lab, who, icon, filled], i) => {
-      const bx = GM + i * (bw + 24);
-      if (filled) { x.fillStyle = G.paper; x.fillRect(bx, y, bw, bh); } else { x.strokeStyle = G.paper; x.lineWidth = 4; x.strokeRect(bx + 2, y + 2, bw - 4, bh - 4); }
-      x.save(); x.translate(bx + bw / 2 - 22, y + 20); x.scale(44 / 24, 44 / 24); x.strokeStyle = G.acc; x.lineWidth = 2.2; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(icon); x.restore();
-      label(x, lab, bx + bw / 2, y + 98, filled ? "{{C_ACCENT_TEXT}}" : G.dim, "center", 19);
-      if (who) { fit(x, cleanName(who).toUpperCase(), F.anton, 48, bw - 40, 26); x.fillStyle = filled ? G.bg : G.paper; x.textAlign = "center"; x.fillText(cleanName(who).toUpperCase(), bx + bw / 2, y + bh - 26); }
-      else { x.font = F.serif(34); x.fillStyle = filled ? "{{C_ACCENT_TEXT}}" : G.dim; x.textAlign = "center"; x.fillText("To be confirmed", bx + bw / 2, y + bh - 28); }
-      x.textAlign = "left";
-    });
+    x.fillStyle = G.paper; x.fillRect(GM, y, bw, bh);
+    const ic = solo ? 52 : 44;
+    x.save(); x.translate(GM + bw / 2 - ic / 2, y + 20); x.scale(ic / 24, ic / 24); x.strokeStyle = G.acc; x.lineWidth = 2.2; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(trophy); x.restore();
+    label(x, "MAN OF THE MATCH", GM + bw / 2, y + (solo ? 106 : 92), "{{C_ACCENT_TEXT}}", "center", solo ? 22 : 19);
+    x.textAlign = "center";
+    if (rep.motm) { const n = cleanName(rep.motm).toUpperCase(); fit(x, n, F.anton, solo ? 72 : 48, bw - 40, 26); x.fillStyle = G.bg; x.fillText(n, GM + bw / 2, y + bh - (solo ? 30 : 26)); }
+    else { x.font = F.serif(solo ? 40 : 34); x.fillStyle = "{{C_ACCENT_TEXT}}"; x.fillText("To be confirmed", GM + bw / 2, y + bh - 28); }
+    x.textAlign = "left";
+    if (!solo) motmSponsorPanel(x, GM + bw + 24, y, bw, bh);
     y += bh + 30;
     // goals and assists side by side (the app lists them under the report; here they come first so they always fit)
     const goals = listOf(rep.goals), assists = listOf(rep.assists), colW = (GW - GM * 2) / 2 - 24;
@@ -3106,7 +3117,7 @@ function siteChecks(s) {
   if (last) {
     const r = last.report || {};
     const miss = [!(r.squad || []).length ? "squad" : "", !Object.keys(r.goals || {}).length && !/^\s*0\s*[-–]/.test(last.score || "") ? "scorers" : "",
-      !r.motm ? "Man of the Match" : "", !r.supporters ? "Supporters' Player" : "", !r.writeup ? "match report write-up" : ""].filter(Boolean);
+      !r.motm ? "Man of the Match" : "", !r.writeup ? "match report write-up" : ""].filter(Boolean);
     miss.length ? warn(`Last result v ${last.opponent} (${last.score}) is missing: ${miss.join(", ")}`) : ok(`Last result v ${last.opponent} (${last.score}) is complete`);
     const asOf = parseDate((s.leagueTable || {}).asOf), ld = parseDate(last.date);
     if (!asOf || (ld && asOf < ld)) warn("League table is older than the last result", "Send a fresh Full-Time table screenshot.");

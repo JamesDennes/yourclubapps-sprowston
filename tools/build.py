@@ -49,6 +49,7 @@ def build(club_dir, sheet_path, today, out):
     data_uri = lambda f: f"data:image/{os.path.splitext(f)[1][1:]};base64," + base64.b64encode(open(os.path.join(club_dir, f), "rb").read()).decode()
     vault_json = json.dumps(vault.encrypt(master, pw))
     have = lambda f: bool(f) and os.path.exists(os.path.join(club_dir, f))
+    logo_of = lambda name: next((data_uri(f) for f in (f"sponsors/{_slug(name)}.{e}" for e in ("png", "webp", "jpg", "jpeg", "svg")) if have(f)), "")
     sponsor = conf["sponsor"] if have(cfg.get("sponsorLogo")) else {}   # no logo file yet: no masthead sponsor
     tokens = {k: conf[k] for k in ("CLUB", "APP_NAME", "DISPLAY_NAME", "FULL_NAME_UPPER", "CHEER", "LEAGUE", "DIVISION", "SEASON",
                                      "C_MAIN", "C_ACCENT", "C_ACCENT_TEXT")}
@@ -61,10 +62,10 @@ def build(club_dir, sheet_path, today, out):
         "CREST": data_uri(cfg["crest"]),
         "SPONSOR_LOGO": data_uri(cfg["sponsorLogo"]) if sponsor and cfg.get("sponsorLogo") else "",
         "SPONSOR_NAME": sponsor.get("name", ""), "SPONSOR_URL": sponsor.get("url", ""),
-        # the graphics sponsors, each logo bundled: clubs/<club>/sponsors/<name>.png|webp|jpg|svg (none yet: the name shows)
-        "GFX_SPONSORS": json.dumps([{"name": g["name"], "on": g["on"], "logo": next(
-            (data_uri(f) for f in (f"sponsors/{_slug(g['name'])}.{e}" for e in ("png", "webp", "jpg", "jpeg", "svg")) if have(f)), "")}
-            for g in conf["gfxSponsors"]]),
+        # sponsors' logos are bundled: clubs/<club>/sponsors/<name>.png|webp|jpg|svg (none yet: the name shows instead)
+        "GFX_SPONSORS": json.dumps([{"name": g["name"], "on": g["on"], "logo": logo_of(g["name"])} for g in conf["gfxSponsors"]]),
+        "MOTM_SPONSOR": json.dumps({"name": conf["motmSponsor"]["name"], "logo": logo_of(conf["motmSponsor"]["name"])}
+                                   if conf["motmSponsor"].get("name") else None),
         "VAULT": vault_json, "OPEN_PW": bd.open_pw(cfg) if pw["supporters"] == bd.open_pw(cfg) else "",
     })
     fp = vault.fingerprint(master)

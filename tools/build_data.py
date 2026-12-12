@@ -46,13 +46,14 @@ def settings(sheet, cfg, today):
     club = col(c, "Name in league table") or short
     tier = col(c, "Membership level") or "Pro"
     feats = features(sheet, tier)
-    sponsor, gfx_sponsors = {}, []
+    sponsor, gfx_sponsors, motm_sponsor = {}, [], {}
     for s in for_club(sheet.get("Sponsors", []), cfg["id"]):
         end, start = iso(col(s, "End")), iso(col(s, "Start"))
         if (end and end < today) or (start and start > today): continue
         where = col(s, "Where it shows").lower()
         row = {"name": col(s, "Sponsor"), "url": col(s, "Website") or col(s, "Logo URL")}
         if "masthead" in where or (not where and not sponsor): sponsor = row   # a graphics-only sponsor stays off the masthead
+        if "motm" in where or "man of the match" in where: motm_sponsor = row   # beside the Man of the Match award
         on = gfx_places(where)
         if on: gfx_sponsors.append({**row, "on": on})   # on the social media graphics, in the footer band
     master = col(c, "Fines master")
@@ -67,7 +68,7 @@ def settings(sheet, cfg, today):
         "C_MAIN": col(c, "Main colour") or "#121212",
         "C_ACCENT": col(c, "Second colour") or "#F47B20",
         "C_ACCENT_TEXT": col(c, "Accent-as-text colour", "Orange-as-text colour") or "#B4500B",
-        "tier": tier, "features": feats, "sponsor": sponsor, "gfxSponsors": gfx_sponsors,
+        "tier": tier, "features": feats, "sponsor": sponsor, "gfxSponsors": gfx_sponsors, "motmSponsor": motm_sponsor,
         "finesMaster": {"name": master, "first": master.split()[0]} if master else None,
         "staff": [[role, col(c, role)] for role in ("Manager", "Chairman", "Assistant") if col(c, role)],
     }
