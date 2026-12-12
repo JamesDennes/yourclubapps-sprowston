@@ -66,6 +66,7 @@ def build(club_dir, sheet_path, today, out):
         "GFX_SPONSORS": json.dumps([{"name": g["name"], "on": g["on"], "logo": logo_of(g["name"])} for g in conf["gfxSponsors"]]),
         "MOTM_SPONSOR": json.dumps({"name": conf["motmSponsor"]["name"], "logo": logo_of(conf["motmSponsor"]["name"])}
                                    if conf["motmSponsor"].get("name") else None),
+        "SUPP_AWARD": "true" if conf.get("suppAward") else "false",
         "VAULT": vault_json, "OPEN_PW": bd.open_pw(cfg) if pw["supporters"] == bd.open_pw(cfg) else "",
     })
     fp = vault.fingerprint(master)

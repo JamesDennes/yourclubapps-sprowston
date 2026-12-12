@@ -63,6 +63,7 @@ def settings(sheet, cfg, today):
         "DISPLAY_NAME": col(c, "Badge text") or f"{short.upper()} F.C.",
         "FULL_NAME_UPPER": (col(c, "Full club name") or col(c, "Club name")).upper(),
         "CHEER": col(c, "Cheer") or f"Up the {short}!",
+        "suppAward": yes(col(c, "Supporters' Player award")),   # Clubs tab: Yes = the Supporters' Player award as well as MOTM
         "LEAGUE": col(c, "League"), "DIVISION": col(c, "Division"),
         "SEASON": col(c, "Current season"),
         "C_MAIN": col(c, "Main colour") or "#121212",
