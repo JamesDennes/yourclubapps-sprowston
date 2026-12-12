@@ -209,7 +209,7 @@ async function device(body, env) {
   if (!role) return reply({ error: 'not allowed' }, 403);
   const id = String(body.device || '').toLowerCase();
   if (!DEVICE_RE.test(id)) return reply({ error: 'bad device' }, 400);
-  const pid = PID_RE.test(String(body.pid || '')) ? body.pid : '';
+  const pid = role !== 'supporters' && PID_RE.test(String(body.pid || '')) ? body.pid : '';   // a supporter's phone is no player's
   const name = pid && NAME_RE.test(String(body.name || '').trim()) ? String(body.name).trim() : '';
   const was = await env.SCORES.get('dev:' + id, 'json').catch(() => null);
   // a phone that doesn't yet know its alerts state leaves alerts out: keep what it said last time
@@ -301,7 +301,7 @@ const soon = d => { const t = Date.parse(d + 'T12:00:00Z'), now = Date.now(); re
 
 async function planning(path, body, env) {
   const role = await who(body.pw, env);
-  if (!role) return reply({ error: 'not allowed' }, 403);
+  if (!['players', 'manager', 'admin'].includes(role)) return reply({ error: 'not allowed' }, 403);   // supporters: none of it
   const boss = ['manager', 'admin'].includes(role);
   const [avail, plan, players] = await Promise.all(['avail', 'plan', 'players'].map(k => env.SCORES.get(k, 'json')));
   const A = avail || {}, P = plan || {}, N = players || { add: [], edit: {} };

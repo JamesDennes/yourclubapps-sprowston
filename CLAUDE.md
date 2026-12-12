@@ -34,3 +34,10 @@ app is put back by the next build).
 
 Planning lives in the Availability tab (one row per game per player: Available?, Note, Role Start / Sub, Picked =
 the manager confirmed, Tag C / GK) and the Players tab (Position, Second position; new players get the next club ID).
+
+## Logins
+
+Access tab, one password per login. Supporters' password left blank: the login page shows "I'm a supporter" and
+supporters get in without one, so their copy of the app is open to anyone. It never holds fines, availability or
+the manager's plan (`vault.PLAYERS_ONLY`), and the hub refuses supporters everything but reading scores.
+A player leaving: Status "Left" in Players. Change the players password too only if they shouldn't see team stuff.

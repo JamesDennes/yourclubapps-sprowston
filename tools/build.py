@@ -65,7 +65,7 @@ def build(club_dir, sheet_path, today, out):
         "GFX_SPONSORS": json.dumps([{"name": g["name"], "on": g["on"], "logo": next(
             (data_uri(f) for f in (f"sponsors/{_slug(g['name'])}.{e}" for e in ("png", "webp", "jpg", "jpeg", "svg")) if have(f)), "")}
             for g in conf["gfxSponsors"]]),
-        "VAULT": vault_json,
+        "VAULT": vault_json, "OPEN_PW": bd.open_pw(cfg) if pw["supporters"] == bd.open_pw(cfg) else "",
     })
     fp = vault.fingerprint(master)
     tokens["BUILD"] = hashlib.sha256((fp + vault_json[:64]).encode()).hexdigest()[:10]
@@ -77,6 +77,9 @@ def build(club_dir, sheet_path, today, out):
     if not (sponsor and cfg.get("sponsorLogo")):
         page = re.sub(r"<!--SPONSOR-->.*?<!--/SPONSOR-->", "", page, flags=re.S)
     page = page.replace("<!--SPONSOR-->", "").replace("<!--/SPONSOR-->", "")
+    if pw["supporters"] != bd.open_pw(cfg):   # supporters need a password: no "I'm a supporter" button
+        page = re.sub(r"<!--OPEN-->.*?<!--/OPEN-->", "", page, flags=re.S)
+    page = page.replace("<!--OPEN-->", "").replace("<!--/OPEN-->", "")
     if tokens["PUSH_ON"] != "true":   # no OneSignal app for this club: don't load its SDK at all
         page = re.sub(r"<!--PUSH-->.*?<!--/PUSH-->", "", page, flags=re.S)
     page = page.replace("<!--PUSH-->", "").replace("<!--/PUSH-->", "")

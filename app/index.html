@@ -376,6 +376,10 @@
   .lock { padding: 28px 0 10px; text-align: center; }
   .lock h2 { margin: 0; font-size: 48px; line-height: 1; text-transform: uppercase; }
   .lock p { margin: 8px 0 22px; font-size: 18px; color: var(--muted); }
+  .open-sup { margin-top: 28px; padding-top: 22px; border-top: 1px solid rgba(0,0,0,.12); }
+  .open-sup span { display: block; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .open-sup .btn { width: 100%; justify-content: center; }
+  .lock .open-sup p { margin: 10px 0 0; font-size: 15px; }
   .lock input[type=password] {
     width: 100%; min-height: 56px; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 0;
     background: #FFFFFF; color: var(--ink); text-align: center;
@@ -732,6 +736,7 @@
     <button class="btn" type="submit" id="unlockBtn">UNLOCK</button>
     <label class="remember"><input type="checkbox" id="remember" checked> Remember me on this phone</label>
     <div class="err" id="pwErr" role="alert"></div>
+    <!--OPEN--><div class="open-sup"><span>Here to watch?</span><button class="btn ghost" type="button" id="supBtn">I'M A SUPPORTER</button><p>No password needed.</p></div><!--/OPEN-->
   </form>
 
   <div class="live-score" id="liveScore" aria-live="polite"></div>
@@ -3368,15 +3373,24 @@ $("#lockForm").addEventListener("submit", async e => {
       : `That password isn't right. ${left} ${left === 1 ? "try" : "tries"} left.`;
     $("#pw").select();
     form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
-  } else {
-    if (document.activeElement) document.activeElement.blur();
-    form.classList.add("leaving");
-    await new Promise(r => setTimeout(r, calm ? 0 : 280));
-    DATA = data; UNLOCK_PW = pw; saveTries(null);
-    try { $("#remember").checked ? localStorage.setItem(PW_KEY, pw) : localStorage.removeItem(PW_KEY); } catch (err) {}
-    startSite();
-  }
+  } else await unlocked(data, pw, $("#remember").checked);
   btn.disabled = false; btn.textContent = "UNLOCK";
+});
+async function unlocked(data, pw, remember) {
+  if (document.activeElement) document.activeElement.blur();
+  $("#lockForm").classList.add("leaving");
+  await new Promise(r => setTimeout(r, calm ? 0 : 280));
+  DATA = data; UNLOCK_PW = pw; saveTries(null);
+  try { remember ? localStorage.setItem(PW_KEY, pw) : localStorage.removeItem(PW_KEY); } catch (err) {}
+  startSite();
+}
+// supporters: straight in, no password (only when the club leaves the supporters password blank in the CRM)
+const OPEN_PW = "{{OPEN_PW}}";
+if ($("#supBtn")) $("#supBtn").addEventListener("click", async () => {
+  const b = $("#supBtn"); b.disabled = true; b.textContent = "OPENING…";
+  let data = null; try { data = await decryptData(OPEN_PW); } catch (e) {}
+  if (data) await unlocked(data, OPEN_PW, true);
+  else { $("#pwErr").textContent = "Couldn't open the app. Try again."; b.disabled = false; b.textContent = "I'M A SUPPORTER"; }
 });
 /* ---------- loading screen: ring fills, then the crest flies into the masthead ---------- */
 const wait = ms => new Promise(r => setTimeout(r, ms));

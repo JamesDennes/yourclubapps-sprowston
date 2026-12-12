@@ -237,11 +237,16 @@ def master(sheet, cfg, today, conf):
     return data
 
 
+def open_pw(cfg):
+    """The supporters' key when their password is left blank in the Access tab. It is in the page for anyone to use."""
+    return f"OPEN-{cfg['slug'].upper()}-SUPPORTERS"
+
 def passwords(sheet, cfg):
-    pw = {}
+    pw, rows = {}, set()
     for r in for_club(sheet.get("Access", []), cfg["id"]):
-        role = col(r, "Login").lower().strip()
+        role = col(r, "Login").lower().strip(); rows.add(role)
         if role in ROLES and col(r, "Password"): pw[role] = col(r, "Password")
+    if "supporters" in rows and "supporters" not in pw: pw["supporters"] = open_pw(cfg)   # row there, password left blank   # blank: open to supporters via "I'm a supporter"
     missing = [r for r in ROLES if r not in pw]
     if missing: raise SystemExit(f"Access tab: no password for {', '.join(missing)} ({cfg['id']})")
     return pw

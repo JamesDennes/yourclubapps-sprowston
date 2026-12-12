@@ -1,6 +1,6 @@
 """The app's data is locked inside the page: one encrypted copy per login, opened by that login's password.
 Same scheme as the original club app (PBKDF2-SHA256, 250,000 rounds, AES-GCM; passwords in capitals).
-  players, manager -> everything     supporters -> everything but fines     admin -> {passwords, site}
+  players, manager -> everything     supporters -> everything but fines and availability     admin -> {passwords, site}
 """
 import base64, hashlib, json, os, random, re
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 
 ITER = 250_000
+PLAYERS_ONLY = ("fines", "avail", "plan")   # never in the supporters' copy (it may be open to anyone)
 BLOCK = re.compile(r"const VAULT = (\{.*?\});", re.S)
 b64e = lambda x: base64.b64encode(x).decode()
 
@@ -19,7 +20,7 @@ def _key(pw, salt, it):
 def encrypt(master, passwords):
     salt = os.urandom(16)
     views = {"players": master, "manager": master,
-             "supporters": {k: v for k, v in master.items() if k != "fines"},
+             "supporters": {k: v for k, v in master.items() if k not in PLAYERS_ONLY},
              "admin": {"passwords": passwords, "site": master}}
     boxes = []
     for role, data in views.items():
